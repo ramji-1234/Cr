@@ -25,7 +25,7 @@ export const POST = route(async ({ request, user }) => {
     lead = await findLead(user, body.leadId);
     if (!lead) return fail('Lead not found.', 404);
   }
-  const phone = lead?.phone ?? (body.phone ? cleanPhone(body.phone) : null);
+  const phone = lead?.phone ?? (body.phone ? cleanPhone(body.phone, user.country) : null);
   if (body.phone && !lead && !phone) return fail('That phone number is not valid.');
 
   const items = asked.map(i => ({ id: String(i.id).toLowerCase(), recommended: i.recommended === true })).sort((a, b) => b.recommended - a.recommended);

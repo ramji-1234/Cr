@@ -4,10 +4,13 @@ import { PLANS, periodText, quote } from '@/lib/plans';
 import { createRazorpayOrder, gateway, testCheckoutAllowed } from '@/lib/billing';
 import { cashfreePhone, cashfreeProvider, cashfreeSandbox, createCashfreeOrder } from '@/lib/cashfree';
 import { siteUrl } from '@/lib/site';
+import { isAbroad } from '@/lib/countries';
 import { route, json, fail, readBody } from '@/lib/api';
 
 // POST { plan: 'calling' | 'team', seats, period: 'month' | 'year', phone? } -> an order to pay.
 export const POST = route(async ({ request, user }) => {
+  // Outside India the price is in dollars and this checkout takes only rupees.
+  if (isAbroad(user.country)) return fail('Online payment isn’t ready for your country yet. Ask for the plan on the Plan & billing page and we’ll set it up with you.', 409);
   const body = await readBody(request);
   const price = quote(body?.plan, body?.seats, body?.period);
   if (!price) return fail('Choose a plan, number of users and billing period.');

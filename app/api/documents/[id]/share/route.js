@@ -23,7 +23,7 @@ export const POST = route(async ({ request, user, params }) => {
                  sent_at = COALESCE(sent_at, now()) WHERE id = $1 AND company_id = $2`, [doc.id, user.companyId, token]);
   const link = `${siteUrl(request)}/d/${token}`;
   const what = doc.kind === 'quote' ? 'quotation' : 'invoice';
-  const body = `Hi {first_name}, here is your ${what}${doc.number ? ` ${doc.number}` : ''} from {company} for ${inr(doc.totals.total)}:\n${link}\n\n{agent}`;
+  const body = `Hi {first_name}, here is your ${what}${doc.number ? ` ${doc.number}` : ''} from {company} for ${inr(doc.totals.total, user.country)}:\n${link}\n\n{agent}`;
   const lead = await leadForSending(user.companyId, doc.deal.leadId);
   const r = await sendToLead(user.companyId, lead, { channel, body, subject: `Your ${what}${doc.number ? ` ${doc.number}` : ''} from ${lead.companyName}`,
     userId: user.id, agentName: user.name, agentPhone: user.phone, manual: channel === 'whatsapp', confirmed: true }); // they asked for this quote/invoice

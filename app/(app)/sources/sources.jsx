@@ -7,6 +7,7 @@ import { Empty, Modal, api, isAdmin, relativeTime, useSession, useToast, useT } 
 import { FORM_BASICS, PORTALS, SOURCE_KINDS } from '@/lib/sources';
 import { setupOf } from '@/lib/industries';
 import { PLAN_NAMES } from '@/lib/plans';
+import { hereCode, isAbroad } from '@/lib/countries';
 
 // Lead sources: everywhere leads come in from by themselves, plus who gets them and who is told.
 export default function Sources() {
@@ -85,7 +86,8 @@ function AddSource({ first, onClose, onAdded }) {
   const toast = useToast();
   const [busy, setBusy] = useState(null);
   const [portal, setPortal] = useState(null);
-  const groups = useMemo(() => Object.entries(SOURCE_KINDS).reduce((g, [id, k]) => ((g[k.group] ??= []).push({ id, ...k }), g), {}), []);
+  const abroad = isAbroad(hereCode()); // the portals we name are Indian
+  const groups = useMemo(() => Object.entries(SOURCE_KINDS).filter(([, k]) => !k.india || !abroad).reduce((g, [id, k]) => ((g[k.group] ??= []).push({ id, ...k }), g), {}), [abroad]);
   async function add(kind, extra = {}) {
     setBusy(kind);
     try { const { source } = await api('/api/sources', { method: 'POST', body: { kind, ...extra } }); onAdded(source); }
@@ -104,7 +106,7 @@ function AddSource({ first, onClose, onAdded }) {
           <div className="nav-label">{t(group)}</div>
           <div className="kind-grid">
             {kinds.map(k => (
-              <button key={k.id} className={'kind-btn' + (k.id === first ? ' first' : '')} disabled={Boolean(busy)} onClick={() => k.id === 'portal' ? setPortal(true) : add(k.id)}>
+              <button key={k.id} className={'kind-btn' + (k.id === first ? ' first' : '')} disabled={Boolean(busy)} onClick={() => k.id === 'portal' && !abroad ? setPortal(true) : add(k.id)}>
                 <span className="head-ico"><Icon name={k.icon} /></span>
                 <span><strong>{t(k.label)}</strong><span className="hint">{t(k.blurb)}</span></span>
                 {busy === k.id && <span className="spinner" />}
@@ -286,7 +288,7 @@ function Guide({ s, save }) {
         <span className="hint">{t('API key:')}</span><Copy value={s.apiKey} label={t('Copy key')} />
         <Copy block label={t('Copy example')} value={`curl -X POST '${url}' \\
   -H 'Content-Type: application/json' \\
-  -d '{"name":"Priya Sharma","phone":"+91 98765 43210","email":"priya@example.com","City":"Pune","Budget":"80 lakh"}'`} />
+  -d '${isAbroad(hereCode()) ? '{"name":"Sarah Miller","phone":"+1 415 555 0132","email":"sarah@example.com","City":"Austin","Budget":"450000"}' : '{"name":"Priya Sharma","phone":"+91 98765 43210","email":"priya@example.com","City":"Pune","Budget":"80 lakh"}'}'`} />
         <ul className="plain-list">
           <li>{t.rich('Send JSON or form fields. {b} and {b2} are needed; {b3}, {b4}, {b5} and anything else is kept on the lead.', { b: <code>name</code>, b2: <code>phone</code>, b3: <code>email</code>, b4: <code>company</code>, b5: <code>job_title</code> })}</li>
           <li>{t.rich('Send up to 500 at once as {x}.', { x: <code>{t('{"leads": [ … ]}')}</code> })}</li>

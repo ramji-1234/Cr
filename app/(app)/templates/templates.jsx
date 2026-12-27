@@ -5,12 +5,15 @@ import { Empty, Modal, api, isAdmin, useSession, useToast, useT } from '../../co
 import { CHANNELS, PLACEHOLDERS, fillTemplate, usedPlaceholders } from '@/lib/placeholders';
 import { STARTER_TEMPLATES } from '@/lib/starter-templates';
 import { forgetMessaging } from '../lead-messages';
+import { isAbroad } from '@/lib/countries';
 
-const SAMPLE = { lead: { name: 'Priya Sharma', phone: '+91 98765 43210', email: 'priya@example.com', status: 'Interested', source: 'Website', details: { Project: 'Sunrise Heights', Budget: '80 lakh', City: 'Pune' } } };
+const INDIAN = { lead: { name: 'Priya Sharma', phone: '+91 98765 43210', email: 'priya@example.com', status: 'Interested', source: 'Website', details: { Project: 'Sunrise Heights', Budget: '80 lakh', City: 'Pune' } } };
+const SAMPLE_ABROAD = { lead: { name: 'Sarah Miller', phone: '+1 415 555 0132', email: 'sarah@example.com', status: 'Interested', source: 'Website', details: { Project: 'Maple Heights', Budget: '450,000', City: 'Austin' } } };
+const sampleFor = abroad => (abroad ? SAMPLE_ABROAD : INDIAN);
 
 export default function Templates() {
   const t = useT();
-  const user = useSession();
+  const user = useSession(), abroad = isAbroad(user.country), SAMPLE = sampleFor(abroad);
   const toast = useToast();
   const admin = isAdmin(user);
   const canEdit = admin && user.access.active;
@@ -47,7 +50,7 @@ export default function Templates() {
         : shown.length === 0 ? (
           <div className="card"><Empty icon={CHANNELS[tab].icon} title={t('No {label} templates yet', { label: t(CHANNELS[tab].label) })}
             action={canEdit && <button className="btn btn-primary" onClick={() => setEditing({ channel: tab })}><Icon name="plus" />{t('Add one')}</button>}>
-            {tab === 'whatsapp' ? t('For example a site-visit reminder or a brochure follow-up.') : tab === 'email' ? t('For example a price sheet or a thank-you after a meeting.') : t('SMS in India needs a DLT-approved template first.')}
+            {tab === 'whatsapp' ? t('For example a site-visit reminder or a brochure follow-up.') : tab === 'email' ? t('For example a price sheet or a thank-you after a meeting.') : t(abroad ? 'For example a reminder before a meeting, or a short follow-up.' : 'SMS in India needs a DLT-approved template first.')}
           </Empty></div>
         ) : (
           <div className="tpl-grid">
@@ -61,11 +64,11 @@ export default function Templates() {
             ))}
           </div>
         )}
-      {list && shown.length > 0 && <p className="hint" style={{ marginTop: 12 }}>{t('Shown with a sample lead, Priya Sharma.')}</p>}
+      {list && shown.length > 0 && <p className="hint" style={{ marginTop: 12 }}>{t(abroad ? 'Shown with a sample lead, Sarah Miller.' : 'Shown with a sample lead, Priya Sharma.')}</p>}
       {ideas.length > 0 && (
         <section style={{ marginTop: 22 }} aria-labelledby="ideas-title">
           <h2 id="ideas-title" style={{ fontSize: 18 }}>{t('Ready-made messages')}</h2>
-          <p className="hint" style={{ margin: '4px 0 12px' }}>{t('Click one, change the words if you like, and save it.')}{tab === 'sms' && ' ' + t('Register the same text on your DLT portal first.')}</p>
+          <p className="hint" style={{ margin: '4px 0 12px' }}>{t('Click one, change the words if you like, and save it.')}{tab === 'sms' && !abroad && ' ' + t('Register the same text on your DLT portal first.')}</p>
           <div className="tpl-grid">
             {ideas.map(s => (
               <button key={s.name} className="card tpl-card" onClick={() => setEditing({ channel: tab, ...s, name: t(s.name) })}>
@@ -85,6 +88,7 @@ export default function Templates() {
 function TemplateForm({ template, onClose, onSaved }) {
   const t = useT();
   const toast = useToast();
+  const abroad = isAbroad(useSession().country), SAMPLE = sampleFor(abroad);
   const editing = Boolean(template.id);
   const [form, setForm] = useState({
     channel: template.channel, name: template.name ?? '', subject: template.subject ?? '', body: template.body ?? '',
@@ -148,7 +152,7 @@ function TemplateForm({ template, onClose, onSaved }) {
             <p className="full hint" style={{ margin: 0 }}>{t.rich('To send by itself (automations, drips, or after 24 hours), WhatsApp needs a template {b}. Create it in Meta’s WhatsApp Manager with {{1}}, {{2}}… where your placeholders go, then type its name here.', { b: <b>{t('approved by Meta')}</b> })}
               {used.length > 0 && <> {t('Here')} {used.map((p, i) => <span key={p}>{i ? ', ' : ''}{`{{${i + 1}}}`} = <b>{p}</b></span>)}.</>}</p>
           </>}
-          {form.channel === 'sms' && <>
+          {form.channel === 'sms' && !abroad && <>
             <div className="full field"><label className="label" htmlFor="tp-dlt">{t('MSG91 template ID')} <span className="opt">{t('DLT-approved')}</span></label>
               <input id="tp-dlt" className="input" value={form.dltId} maxLength={60} onChange={e => set('dltId', e.target.value)} placeholder={t('From MSG91 → SMS → Templates')} /></div>
             <p className="full hint" style={{ margin: 0 }}>{t('India’s DLT rules allow only registered templates. Register this exact text on your DLT portal and in MSG91 first.')}

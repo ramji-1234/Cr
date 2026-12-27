@@ -5,6 +5,7 @@ import { Modal, api, relativeTime, useSession, useToast, useT } from '../compone
 import { CHANNELS, fillTemplate } from '@/lib/placeholders';
 import { contactWarning } from '@/lib/security-rules';
 import { dateLang } from '@/lib/i18n/languages';
+import { isAbroad } from '@/lib/countries';
 
 const fullTime = iso => new Date(iso).toLocaleString(dateLang(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const STATUS_TEXT = { sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Failed', logged: 'Test only (not sent)', manual: 'Sent from your WhatsApp', received: 'Received' };
@@ -99,6 +100,7 @@ function Composer({ lead, channel, m, onClose, onSent }) {
   const user = useSession();
   const toast = useToast();
   const templates = m.templates.filter(t => t.channel === channel);
+  const abroad = isAbroad(user.country); // no DLT there: an SMS can be typed like an email
   const connected = channel === 'whatsapp' ? m.status.whatsapp : channel === 'email' ? m.status.email : m.status.sms;
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? '');
   const template = templates.find(t => t.id === templateId) ?? null;
@@ -110,7 +112,7 @@ function Composer({ lead, channel, m, onClose, onSent }) {
   const blocked = Boolean(warning) && !asked;
   const vars = { lead, agent: { name: user.name, phone: user.phone }, company: user.companyName };
   // An approved WhatsApp template or a DLT SMS must go exactly as approved; only its placeholders change.
-  const locked = Boolean(template && ((channel === 'whatsapp' && template.waName && connected) || channel === 'sms'));
+  const locked = Boolean(template && ((channel === 'whatsapp' && template.waName && connected) || (channel === 'sms' && !abroad)));
 
   function pick(id) {
     setTemplateId(id);
@@ -144,10 +146,10 @@ function Composer({ lead, channel, m, onClose, onSent }) {
       <div className="form-grid">
         <div className="full field"><label className="label" htmlFor="cm-t">{t('Template')}</label>
           <select id="cm-t" className="select" value={templateId} onChange={e => pick(e.target.value)}>
-            {channel !== 'sms' && <option value="">{t('Write my own')}</option>}
+            {(channel !== 'sms' || abroad) && <option value="">{t('Write my own')}</option>}
             {templates.map(item => <option key={item.id} value={item.id}>{item.name}{item.waName ? ' ' + t('(approved by Meta)') : ''}</option>)}
           </select>
-          {channel === 'sms' && !templates.length && <small className="hint bad">{t('SMS in India needs a DLT-approved template. Ask an admin to add one under Templates.')}</small>}</div>
+          {channel === 'sms' && !abroad && !templates.length && <small className="hint bad">{t('SMS in India needs a DLT-approved template. Ask an admin to add one under Templates.')}</small>}</div>
         {channel === 'email' && <div className="full field"><label className="label" htmlFor="cm-s">{t('Subject')}</label>
           <input id="cm-s" className="input" value={subject} maxLength={200} disabled={locked} onChange={e => setSubject(e.target.value)} /></div>}
         <div className="full field"><label className="label" htmlFor="cm-b">{t('Message')}</label>
@@ -159,7 +161,7 @@ function Composer({ lead, channel, m, onClose, onSent }) {
       <div className="row">
         <button className="btn" onClick={onClose} disabled={busy}>{t('Cancel')}</button>
         {channel === 'whatsapp' && <button className={connected ? 'btn' : 'btn btn-wa'} disabled={busy || blocked || !body.trim()} onClick={() => send(true)}><Icon name="whatsapp" />{connected ? t('Send from my WhatsApp') : t('Open WhatsApp')}</button>}
-        {(channel !== 'whatsapp' || connected) && <button className="btn btn-primary" disabled={busy || blocked || (!body.trim() && !template) || (channel === 'sms' && !template)} onClick={() => send(false)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}{t('Send now')}</button>}
+        {(channel !== 'whatsapp' || connected) && <button className="btn btn-primary" disabled={busy || blocked || (!body.trim() && !template) || (channel === 'sms' && !abroad && !template)} onClick={() => send(false)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}{t('Send now')}</button>}
       </div>
     </Modal>
   );

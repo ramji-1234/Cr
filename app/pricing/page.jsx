@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import PlanCards from '../components/plan-cards';
+import PublicPlans from './public-plans';
+import { isCountry } from '@/lib/countries';
 import { BrandMark, CrmWord } from '../components/brand';
 import { TRIAL_DAYS } from '@/lib/plans';
 import { autopayOn } from '@/lib/cashfree';
@@ -14,7 +15,8 @@ export async function generateMetadata({ searchParams }) {
 }
 
 export default async function Pricing({ searchParams }) {
-  const lang = await pageLang(null, (await searchParams)?.lang), t = serverT(lang);
+  const { lang: asked, country } = (await searchParams) ?? {};
+  const lang = await pageLang(null, asked), t = serverT(lang);
   return (
     <I18nProvider lang={lang} dict={dictFor(lang)}>
       <header className="site-nav">
@@ -32,7 +34,7 @@ export default async function Pricing({ searchParams }) {
         </div>
         <div className="hero-robot"><BlueBall className="ball-hero" points={5000} /><Robot /></div>
       </section>
-      <div className="pricing-wrap"><PlanCards autopay={autopayOn()} /></div>
+      <div className="pricing-wrap"><PublicPlans autopay={autopayOn()} from={isCountry(country) ? country : null} /></div>
     </I18nProvider>
   );
 }

@@ -48,7 +48,7 @@ export const POST = route(async ({ request, user }) => {
   const rows = [];
   let invalid = 0;
   for (const item of input) {
-    const phone = cleanPhone(item?.phone);
+    const phone = cleanPhone(item?.phone, user.country);
     if (!phone) { invalid++; continue; }
     const status = stageFor(item.status) ?? startStage;
     const next = parseDate(item.nextCallAt) ?? null;

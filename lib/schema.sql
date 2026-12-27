@@ -1206,3 +1206,6 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   expires_at    timestamptz NOT NULL,
   created_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- ===== v35: the company's country (lib/countries.js): how phone numbers are read, money, dates, tax words, and dollar prices abroad =====
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS country text NOT NULL DEFAULT 'IN';

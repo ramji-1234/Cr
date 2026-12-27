@@ -14,7 +14,7 @@ export const generateMetadata = titleIn('Receipt', { robots: { index: false } })
 export default async function PrintReceipt({ params }) {
   const user = await currentUser();
   if (!user) redirect('/login');
-  const lang = await pageLang(user), t = serverT(lang);
+  const lang = await pageLang(user), t = serverT(lang, user.country);
   const { id } = await params;
   if (!isId(id)) notFound();
   const { rows: [p] } = await query(
@@ -29,7 +29,7 @@ export default async function PrintReceipt({ params }) {
   const customerName = deal.accountName || deal.leadName || deal.title;
   return (
     <main className="print-page">
-      <I18nProvider lang={lang} dict={guestDict(lang)}><PrintBar back={`/deals/${deal.id}?tab=payments`}>{t('Receipt {receiptNumber}', { receiptNumber: p.receiptNumber })}</PrintBar></I18nProvider>
+      <I18nProvider lang={lang} country={user.country} dict={guestDict(lang, user.country)}><PrintBar back={`/deals/${deal.id}?tab=payments`}>{t('Receipt {receiptNumber}', { receiptNumber: p.receiptNumber })}</PrintBar></I18nProvider>
       <ReceiptSheet t={t} lang={lang} payment={{ ...p, customerName }} deal={deal} billing={billing} logoUrl={billing.hasLogo ? `/api/company/logo?v=${new Date(billing.logoAt).getTime()}` : null} />
     </main>
   );

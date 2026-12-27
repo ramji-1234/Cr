@@ -1277,6 +1277,36 @@
    "afternoon",
    "evening",
    "any time"
+  ],
+  "companies outside India: lib/countries.js, lib/channels.js, settings/channels.jsx, lib/plans.js": [
+   "Send SMS to leads through Twilio and read their replies here.",
+   "Needs a Twilio account and a number that can send SMS. In the United States, Twilio registers your business before you can text (A2P 10DLC). It can take a few days.",
+   "Click to call through Twilio: your phone rings, then the lead is connected. Duration and recording come back to the lead.",
+   "Needs a Twilio account and a phone number there. Each salesperson adds their mobile number in Profile. In many places you must tell people that a call is recorded.",
+   "As on your business registration",
+   "From twilio.com → Account info. It starts with AC",
+   "Auth token",
+   "Next to the Account SID in Twilio",
+   "Your Twilio number with + and the country code, or a messaging service SID that starts with MG",
+   "Your Twilio number, with + and the country code",
+   "Rules, such as “City is Austin goes to James”",
+   "Call recording and AI call summary",
+   "Direct connection to the websites that send you leads",
+   "India",
+   "United States",
+   "United Kingdom",
+   "Australia",
+   "Another country",
+   "Sales tax",
+   "Tax",
+   "Tax number",
+   "Tax ID (EIN)",
+   "VAT number",
+   "Routing number",
+   "Sort code",
+   "Bank code (SWIFT)",
+   "Check",
+   "Website enquiry"
   ]
  }
 }

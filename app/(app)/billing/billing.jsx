@@ -7,6 +7,7 @@ import { Modal, api, isAdmin, rupees, useSession, useToast, useT } from '../../c
 import { setupOf } from '@/lib/industries';
 import { AUTOPAY_NOTICE_DAYS, PLANS, PLAN_DAYS, TRIAL_DAYS, quote } from '@/lib/plans';
 import { dateLang } from '@/lib/i18n/languages';
+import { isAbroad } from '@/lib/countries';
 
 const RAZORPAY = 'https://checkout.razorpay.com/v1/checkout.js', CASHFREE = 'https://sdk.cashfree.com/js/v3/cashfree.js';
 function loadScript(src, ready) {
@@ -174,6 +175,7 @@ export default function Billing() {
     }
   }
 
+  const abroad = isAbroad(user.country);
   const business = t(setupOf(user).label);
   const ends = dateText, day = d => new Date(d + 'T00:00:00').toLocaleDateString(dateLang(), { day: 'numeric', month: 'long', year: 'numeric' });
   const auto = info?.autopay?.active, offer = info?.autopay?.offer, trial = (info ? offer === 'trial' : access.notStarted) && !payNow;
@@ -201,7 +203,7 @@ export default function Billing() {
             {info && ` · ${t(access.seats === 1 ? '{users} of {seats} user' : '{users} of {seats} users', { users: info.users, seats: access.seats })}`}
           </p>
         </div>
-        {info?.testMode && <span className="badge badge-amber"><Icon name="info" size={12} />{t('Test mode · no real charges')}</span>}
+        {info?.testMode && !abroad && <span className="badge badge-amber"><Icon name="info" size={12} />{t('Test mode · no real charges')}</span>}
       </div>
 
       {error && <div className="notice danger" style={{ marginBottom: 18 }}><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>}
@@ -230,7 +232,7 @@ export default function Billing() {
         </div>
       )}
 
-      <PlanCards trial={trial} onChoose={(...picked) => { const go = () => (trial ? (setError(''), setSetup({ kind: 'trial', plan: picked[0], seats: picked[1] })) : choose(...picked)); if (user.industryLocked) go(); else setSure({ plan: picked[0], go }); }} business={business} current={access} company={user.companyName} person={user} minSeats={Math.max(2, info?.users ?? 2)} busy={busy} />
+      <PlanCards country={user.country} trial={trial} onChoose={(...picked) => { const go = () => (trial ? (setError(''), setSetup({ kind: 'trial', plan: picked[0], seats: picked[1] })) : choose(...picked)); if (user.industryLocked) go(); else setSure({ plan: picked[0], go }); }} business={business} current={access} company={user.companyName} person={user} minSeats={Math.max(2, info?.users ?? 2)} busy={busy} />
 
       {info?.payments?.length > 0 && (
         <div className="card" style={{ marginTop: 26 }}>
@@ -254,7 +256,7 @@ export default function Billing() {
         </div>
       )}
 
-      <p className="hint" style={{ marginTop: 22, textAlign: 'center' }}>{t('Prices in Indian rupees.')} {info?.checkout === 'razorpay' ? t('Secure payments by Razorpay (UPI, cards, net banking).') : info?.checkout === 'cashfree' ? t('Secure payments by Cashfree (UPI, cards, net banking).') : ''}</p>
+      {!abroad && <p className="hint" style={{ marginTop: 22, textAlign: 'center' }}>{t('Prices in Indian rupees.')} {info?.checkout === 'razorpay' ? t('Secure payments by Razorpay (UPI, cards, net banking).') : info?.checkout === 'cashfree' ? t('Secure payments by Cashfree (UPI, cards, net banking).') : ''}</p>}
 
       {sure && (
         <Modal title={t('{plan} for {business} only', { plan: PLANS[sure.plan].name, business })} onClose={() => setSure(null)}>

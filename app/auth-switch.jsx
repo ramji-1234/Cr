@@ -11,9 +11,9 @@ export default function AuthSwitch({ start, pages, ...shared }) {
   const { tab, ...page } = pages[at];
   useEffect(() => { document.title = tab; }, [tab]);
   function onSwitch(to) {
-    // The language and the business type chosen on the website stay; one-off messages in the address don't.
+    // The language, country and business type chosen on the website stay; one-off messages in the address don't.
     const now = new URLSearchParams(window.location.search), keep = new URLSearchParams();
-    for (const name of ['lang', 'industry']) if (now.has(name)) keep.set(name, now.get(name));
+    for (const name of ['lang', 'industry', 'country']) if (now.has(name)) keep.set(name, now.get(name));
     window.history.pushState(null, '', `/${to}${keep.size ? '?' + keep : ''}`);
   }
   return <AuthForm {...shared} {...page} at={at} onSwitch={onSwitch} />;

@@ -53,7 +53,7 @@ export default function Automations() {
           <p>{t('Messages, tasks and alerts that happen by themselves. Our team sets it up for you, then switches it on here.')}</p>
         </div></div>
         {saved > 0 && <div className="notice info" style={{ marginBottom: 16 }}><Icon name="info" /><div className="grow">{t(saved === 1 ? 'You have {saved} saved automation. It is kept, but not running.' : 'You have {saved} saved automations. They are kept, but not running.', { saved })}</div></div>}
-        <ExpertServices company={user.companyName} person={user} />
+        <ExpertServices company={user.companyName} person={user} country={user.country} />
       </>
     );
   }

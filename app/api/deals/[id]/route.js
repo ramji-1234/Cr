@@ -8,6 +8,7 @@ import { dealSetupOf } from '@/lib/deals';
 import { fireWebhooks } from '@/lib/webhooks';
 import { fireAutomations } from '@/lib/automations';
 import { CLOSED_TYPES, firstOfType, setupOf, typeOf } from '@/lib/industries';
+import { amountText } from '@/lib/countries';
 
 export const GET = route(async ({ user, params }) => {
   const deal = await findDeal(user, params.id);
@@ -91,6 +92,6 @@ export const DELETE = route(async ({ user, params }) => {
   // Its booked units go back on sale.
   await query(`UPDATE units SET status = 'available', updated_at = now() WHERE id IN (SELECT unit_id FROM bookings WHERE deal_id = $1 AND status = 'active') AND status IN ('booked', 'sold')`, [deal.id]);
   await query('DELETE FROM deals WHERE id = $1 AND company_id = $2', [deal.id, user.companyId]);
-  audit(user, 'deal.delete', `${deal.title} (₹${Number(deal.value).toLocaleString('en-IN')})`, deal.id);
+  audit(user, 'deal.delete', `${deal.title} (${amountText(deal.value, user.country)})`, deal.id);
   return json({ ok: true });
 }, { requires: 'active' });

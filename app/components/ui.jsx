@@ -4,6 +4,7 @@ import { makeT } from '@/lib/i18n/translate';
 import { dateLang, langInfo, setDateLanguage } from '@/lib/i18n/languages';
 import { setVoiceLanguage } from './voice';
 import { setMoneyWords } from '@/lib/deals';
+import { countryOf, setHere } from '@/lib/countries';
 import { setupOf } from '@/lib/industries';
 import Icon from './icons';
 import { createPortal } from 'react-dom';
@@ -33,17 +34,24 @@ export const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0)
 // ---------- language ----------
 // The words for the chosen language come from the server (lib/i18n/server.js: only that one language is sent).
 // const t = useT(); t('Call queue'), t('Hello, {name}', { name }). Unknown text stays in English.
+// country: the company's, for its money and dates (lib/countries.js).
 const I18n = createContext({ lang: 'en', t: makeT({}) });
-export function I18nProvider({ lang = 'en', dict, children }) {
-  const value = useMemo(() => ({ lang, t: makeT(dict) }), [lang, dict]);
+export function I18nProvider({ lang = 'en', country = 'IN', dict, children }) {
+  const value = useMemo(() => ({ lang, country, t: makeT(dict) }), [lang, country, dict]);
   // Set before any child speaks (children's effects run before this provider's).
   // Dates and money words on the server too, so a page arrives with the right words already in it.
-  setDateLanguage(lang); setMoneyWords(value.t, lang === 'en');
-  if (typeof window !== 'undefined') setVoiceLanguage(langInfo(lang).speech);
+  speak(value);
+  if (typeof window !== 'undefined') setVoiceLanguage(lang === 'en' ? countryOf(country).speech : langInfo(lang).speech);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   return <I18n.Provider value={value}>{children}</I18n.Provider>;
 }
-export const useT = () => useContext(I18n).t;
+// The server draws many companies' pages at once, so every component sets its own company's money and dates again as it starts.
+function speak({ lang, country, t }) { setDateLanguage(lang, country); setMoneyWords(t, lang === 'en'); setHere(country); }
+export const useT = () => {
+  const value = useContext(I18n);
+  if (typeof window === 'undefined') speak(value);
+  return value.t;
+};
 export const useLang = () => useContext(I18n).lang;
 
 // ---------- session ----------

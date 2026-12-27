@@ -24,7 +24,7 @@ export const PATCH = route(async ({ request, user }) => {
 
   if (body?.industry !== undefined) {
     if (!Object.hasOwn(INDUSTRIES, body.industry)) return fail('Choose an industry.');
-    ({ industry, stages, fields, statusMap } = switched(current, body.industry, body.template));
+    ({ industry, stages, fields, statusMap } = switched(current, body.industry, body.template, user.country));
   }
 
   if (body?.stages !== undefined) {

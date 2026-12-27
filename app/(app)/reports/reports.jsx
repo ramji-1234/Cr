@@ -7,12 +7,13 @@ import { money, parseMoney } from '@/lib/deals';
 import { EXPENSE_CATEGORIES } from '@/lib/expense-categories';
 import { todayISO, dateText } from '../deal-editor';
 import { dateLang } from '@/lib/i18n/languages';
+import { countText, moneySign } from '@/lib/countries';
 
 const monthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 const monthName = key => new Date(key + '-01T00:00').toLocaleDateString(dateLang(), { month: 'long', year: 'numeric' });
 const shiftMonth = (key, n) => { const d = new Date(key + '-01T00:00'); d.setMonth(d.getMonth() + n); return monthKey(d); };
 const rs = (v, short) => (v < 0 ? '−' : '') + money(Math.abs(v), short);
-const count = v => Number(v).toLocaleString('en-IN');
+const count = countText;
 const talk = (s, t) => (s >= 3600 ? t('{h}h {m}m', { h: Math.floor(s / 3600), m: Math.round((s % 3600) / 60) }) : t('{n} min', { n: Math.round(s / 60) }));
 
 // The "Sales & profit" tab: one month at a time. `person` and `team` come from the Reports page.
@@ -48,18 +49,18 @@ export function SalesTab({ person, setPerson, team }) {
     const sheet = rows => XLSX.utils.json_to_sheet(rows);
     XLSX.utils.book_append_sheet(book, sheet([
       { Item: 'Report for', Value: who }, { Item: 'Month', Value: monthName(month) },
-      { Item: 'Sales (₹)', Value: s.revenue }, { Item: 'Deals won', Value: s.won }, { Item: 'Deals lost', Value: s.lost },
-      { Item: 'Deal costs (₹)', Value: s.dealCost }, { Item: 'Expenses (₹)', Value: s.expenses }, { Item: 'Profit / loss (₹)', Value: s.profit },
-      { Item: 'New leads', Value: s.newLeads }, { Item: 'Leads converted', Value: s.converted }, { Item: 'Calls', Value: s.calls }, { Item: 'Target (₹)', Value: s.target },
+      { Item: `Sales (${moneySign()})`, Value: s.revenue }, { Item: 'Deals won', Value: s.won }, { Item: 'Deals lost', Value: s.lost },
+      { Item: `Deal costs (${moneySign()})`, Value: s.dealCost }, { Item: `Expenses (${moneySign()})`, Value: s.expenses }, { Item: `Profit / loss (${moneySign()})`, Value: s.profit },
+      { Item: 'New leads', Value: s.newLeads }, { Item: 'Leads converted', Value: s.converted }, { Item: 'Calls', Value: s.calls }, { Item: `Target (${moneySign()})`, Value: s.target },
     ]), 'Summary');
     XLSX.utils.book_append_sheet(book, sheet(data.series.map(m => ({
-      Month: monthName(m.month), 'Sales (₹)': m.revenue, 'Deals won': m.won, 'Deal costs (₹)': m.dealCost, 'Expenses (₹)': m.expenses,
-      'Profit / loss (₹)': m.profit, 'New leads': m.newLeads, 'Leads converted': m.converted }))), 'Last 12 months');
+      Month: monthName(m.month), [`Sales (${moneySign()})`]: m.revenue, 'Deals won': m.won, [`Deal costs (${moneySign()})`]: m.dealCost, [`Expenses (${moneySign()})`]: m.expenses,
+      [`Profit / loss (${moneySign()})`]: m.profit, 'New leads': m.newLeads, 'Leads converted': m.converted }))), 'Last 12 months');
     if (data.people.length) XLSX.utils.book_append_sheet(book, sheet(data.people.map(p => ({
-      Name: p.name, 'Sales (₹)': p.revenue, 'Deals won': p.won, 'Deal costs (₹)': p.dealCost, 'Expenses (₹)': p.expenses,
-      'Profit / loss (₹)': p.profit, 'Leads converted': p.converted, 'New leads': p.newLeads, Calls: p.calls, 'Target (₹)': p.target }))), 'By person');
+      Name: p.name, [`Sales (${moneySign()})`]: p.revenue, 'Deals won': p.won, [`Deal costs (${moneySign()})`]: p.dealCost, [`Expenses (${moneySign()})`]: p.expenses,
+      [`Profit / loss (${moneySign()})`]: p.profit, 'Leads converted': p.converted, 'New leads': p.newLeads, Calls: p.calls, [`Target (${moneySign()})`]: p.target }))), 'By person');
     XLSX.utils.book_append_sheet(book, sheet(data.expenses.map(e => ({
-      Date: e.spentOn, For: e.userName ?? 'Whole company', Category: e.category, 'Amount (₹)': e.amount, Note: e.note }))), 'Expenses');
+      Date: e.spentOn, For: e.userName ?? 'Whole company', Category: e.category, [`Amount (${moneySign()})`]: e.amount, Note: e.note }))), 'Expenses');
     XLSX.writeFile(book, `TAG report ${month}${data.scope.everyone ? '' : ' ' + who}.xlsx`);
   }
 

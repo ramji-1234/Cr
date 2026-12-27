@@ -19,7 +19,7 @@ export default async function EnquiryForm({ params, searchParams }) {
   const { token } = await params;
   const form = await formForToken(token);
   if (!form) notFound();
-  const { t, lang, dict, other } = await guestLang(form.companyId, searchParams);
+  const { t, lang, dict, other, country } = await guestLang(form.companyId, searchParams);
   const embed = (await searchParams)?.embed === '1';
   return (
     <main className={'ef-page' + (embed ? ' embed' : '')}>
@@ -31,7 +31,7 @@ export default async function EnquiryForm({ params, searchParams }) {
         <h1>{t.msg(form.title)}</h1>
         {form.intro && <p className="ef-intro">{t.msg(form.intro)}</p>}
         {form.enabled
-          ? <I18nProvider lang={lang} dict={dict}><FormClient token={token} fields={form.fields.map(f => ({ ...f, label: t(f.label), choices: f.options?.map(o => [o, t(o)]) }))} button={t(form.button)} notice={t.msg(form.notice)} /></I18nProvider>
+          ? <I18nProvider lang={lang} country={country} dict={dict}><FormClient token={token} fields={form.fields.map(f => ({ ...f, label: t(f.label), choices: f.options?.map(o => [o, t(o)]) }))} button={t(form.button)} notice={t.msg(form.notice)} /></I18nProvider>
           : <p className="ef-closed">{t('This form is not taking enquiries right now. Please contact {companyName} directly.', { companyName: form.companyName })}</p>}
         {!embed && <p className="ef-foot">{t('Your details go only to {companyName}.', { companyName: form.companyName })}{other && <> · <GuestLang to={other} /></>}</p>}
       </div>

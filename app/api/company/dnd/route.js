@@ -1,5 +1,5 @@
 import { query, transaction } from '@/lib/db';
-import { route, json, fail, readBody, phoneKey } from '@/lib/api';
+import { route, json, fail, readBody, cleanPhone, phoneKey } from '@/lib/api';
 import { audit } from '@/lib/audit';
 import { applyDndList } from '@/lib/privacy';
 
@@ -19,7 +19,7 @@ export const POST = route(async ({ request, user }) => {
   const body = await readBody(request) ?? {};
   if (!Array.isArray(body.numbers)) return fail('Send a list of numbers.');
   if (body.numbers.length > 200000) return fail('That’s more than 200,000 numbers. Split the file and upload it in parts.');
-  const keys = [...new Set(body.numbers.map(n => String(n ?? '').replace(/\D/g, '')).filter(d => d.length >= 10 && d.length <= 15).map(phoneKey))];
+  const keys = [...new Set(body.numbers.map(n => (user.country === 'IN' ? String(n ?? '').replace(/\D/g, '') : cleanPhone(n, user.country) ?? '')).filter(d => d.length >= 10 && d.length <= 16).map(phoneKey))];
   if (!keys.length && !body.replace) return fail('No phone numbers found. Each number needs at least 10 digits.');
   await transaction(async q => {
     if (body.replace) {

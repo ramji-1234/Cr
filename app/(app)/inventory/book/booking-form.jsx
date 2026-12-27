@@ -6,16 +6,17 @@ import Icon from '../../../components/icons';
 import { Empty, api, useToast, useT } from '../../../components/ui';
 import { LeadPicker, todayISO } from '../../deal-editor';
 import { money, parseMoney } from '@/lib/deals';
-import { PAYMENT_MODES } from '@/lib/invoicing';
+import { amountText, countText, countryOf, hereCode, isAbroad } from '@/lib/countries';
 import { PLAN_TEMPLATES, PRICE_PARTS, bookingTotals, planRows, unitName } from '@/lib/realty-kinds';
 
-const full = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const full = n => amountText(Math.round(Number(n) || 0), hereCode());
 const blankBuyer = () => ({ name: '', relation: '', phone: '', email: '', pan: '', address: '' });
 
 // Booking form: buyer(s), unit, price breakdown with GST, payment plan (saved as the deal's instalments),
 // booking amount received (gets a receipt), channel partner commission. Makes the booking PDF.
 export default function BookingForm() {
   const t = useT();
+  const home = countryOf(hereCode()), abroad = isAbroad(hereCode()); // PAN, stamp duty and registration are India's
   const toast = useToast();
   const router = useRouter();
   const params = useSearchParams();
@@ -25,11 +26,11 @@ export default function BookingForm() {
   const [dealId, setDealId] = useState('');
   const [partners, setPartners] = useState([]);
   const [buyers, setBuyers] = useState([blankBuyer()]);
-  const [price, setPrice] = useState({ basic: '', plc: '', parking: '', club: '', other: '', otherLabel: '', gstPct: '5', stampPct: '6', registration: '' });
+  const [price, setPrice] = useState({ basic: '', plc: '', parking: '', club: '', other: '', otherLabel: '', gstPct: abroad ? String(home.usualTax ?? 0) : '5', stampPct: abroad ? '0' : '6', registration: '' });
   const [date, setDate] = useState(todayISO());
-  const [template, setTemplate] = useState('clp');
+  const [template, setTemplate] = useState(abroad ? '1090' : 'clp');
   const [plan, setPlan] = useState([]);
-  const [token, setToken] = useState({ amount: '', mode: 'UPI', ref: '' });
+  const [token, setToken] = useState({ amount: '', mode: home.modes[0], ref: '' });
   const [partner, setPartner] = useState({ id: '', pct: '' });
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,7 +85,7 @@ export default function BookingForm() {
     <form method="post" onSubmit={submit}>
       <div className="page-head">
         <div><div className="eyebrow"><Link href={`/inventory?project=${unit.projectId}`}>{t('Inventory')}</Link></div><h1>{t('Book {unitName}', { unitName: unitName(unit) })}</h1>
-          <p>{[unit.projectName, unit.kind, unit.carpet && t('{carpet} sq ft', { carpet: unit.carpet.toLocaleString('en-IN') }), unit.facing && t('{facing} facing', { facing: t(unit.facing) }), t('floor {floor}', { floor: unit.floor === 0 ? t('G') : unit.floor })].filter(Boolean).join(' · ')}</p></div>
+          <p>{[unit.projectName, unit.kind, unit.carpet && t('{carpet} sq ft', { carpet: countText(unit.carpet) }), unit.facing && t('{facing} facing', { facing: t(unit.facing) }), t('floor {floor}', { floor: unit.floor === 0 ? t('G') : unit.floor })].filter(Boolean).join(' · ')}</p></div>
       </div>
       {!free && <div className="notice danger"><Icon name="alert" /><div className="grow">{unit.status === 'hold' ? t('This unit is on hold for {holdLeadName}. Book it for them, or ask {holdByName} to release it.', { holdLeadName: unit.holdLeadName, holdByName: unit.holdByName ?? t('whoever held it') }) : t('This unit is not available any more.')}</div></div>}
       <div className="stack book-form">
@@ -100,10 +101,10 @@ export default function BookingForm() {
                 <div className="form-grid">
                   <div className="field"><label className="label" htmlFor={`b${i}-name`}>{t('Full name')}</label><input id={`b${i}-name`} className="input" value={b.name} maxLength={120} onChange={e => setB(i, 'name', e.target.value)} required={i === 0} /></div>
                   {i > 0 ? <div className="field"><label className="label" htmlFor={`b${i}-rel`}>{t('Relation to first buyer')}</label><input id={`b${i}-rel`} className="input" value={b.relation} maxLength={40} onChange={e => setB(i, 'relation', e.target.value)} placeholder={t('e.g. Wife')} /></div>
-                    : <div className="field"><label className="label" htmlFor={`b${i}-pan`}>PAN</label><input id={`b${i}-pan`} className="input" value={b.pan} maxLength={10} onChange={e => setB(i, 'pan', e.target.value.toUpperCase())} placeholder={t('ABCDE1234F')} /></div>}
+                    : !abroad && <div className="field"><label className="label" htmlFor={`b${i}-pan`}>PAN</label><input id={`b${i}-pan`} className="input" value={b.pan} maxLength={10} onChange={e => setB(i, 'pan', e.target.value.toUpperCase())} placeholder={t('ABCDE1234F')} /></div>}
                   <div className="field"><label className="label" htmlFor={`b${i}-phone`}>{t('Phone')}</label><input id={`b${i}-phone`} className="input" value={b.phone} maxLength={30} onChange={e => setB(i, 'phone', e.target.value)} /></div>
                   <div className="field"><label className="label" htmlFor={`b${i}-email`}>{t('Email')}</label><input id={`b${i}-email`} className="input" type="email" value={b.email} maxLength={160} onChange={e => setB(i, 'email', e.target.value)} /></div>
-                  {i > 0 && <div className="field"><label className="label" htmlFor={`b${i}-pan`}>PAN</label><input id={`b${i}-pan`} className="input" value={b.pan} maxLength={10} onChange={e => setB(i, 'pan', e.target.value.toUpperCase())} placeholder={t('ABCDE1234F')} /></div>}
+                  {i > 0 && !abroad && <div className="field"><label className="label" htmlFor={`b${i}-pan`}>PAN</label><input id={`b${i}-pan`} className="input" value={b.pan} maxLength={10} onChange={e => setB(i, 'pan', e.target.value.toUpperCase())} placeholder={t('ABCDE1234F')} /></div>}
                   <div className="full field"><label className="label" htmlFor={`b${i}-addr`}>{t('Address')}</label><textarea id={`b${i}-addr`} className="textarea" rows={2} value={b.address} maxLength={400} onChange={e => setB(i, 'address', e.target.value)} /></div>
                 </div>
               </div>
@@ -122,14 +123,17 @@ export default function BookingForm() {
                   {parseMoney(price[k]) === null && <small className="danger-text">{t('Enter rupees, like 85 lakh.')}</small>}</div>
               ))}
               <div className="field"><label className="label" htmlFor="pr-ol">{t('Other charges are for')}</label><input id="pr-ol" className="input" value={price.otherLabel} maxLength={60} onChange={e => setPrice(p => ({ ...p, otherLabel: e.target.value }))} placeholder={t('e.g. Maintenance deposit')} /></div>
-              <div className="field"><label className="label" htmlFor="pr-gst">{t('GST %')}</label><select id="pr-gst" className="select" value={price.gstPct} onChange={e => setPrice(p => ({ ...p, gstPct: e.target.value }))}>
-                <option value="5">{t('5% (under construction)')}</option><option value="1">{t('1% (affordable housing)')}</option><option value="0">{t('None (ready to move in)')}</option><option value="12">12%</option><option value="18">{t('18% (commercial)')}</option></select></div>
+              <div className="field"><label className="label" htmlFor="pr-gst">{t('GST %')}</label>{abroad ? <input id="pr-gst" className="input" inputMode="decimal" value={price.gstPct} onChange={e => setPrice(p => ({ ...p, gstPct: e.target.value }))} />
+                : <select id="pr-gst" className="select" value={price.gstPct} onChange={e => setPrice(p => ({ ...p, gstPct: e.target.value }))}>
+                <option value="5">{t('5% (under construction)')}</option><option value="1">{t('1% (affordable housing)')}</option><option value="0">{t('None (ready to move in)')}</option><option value="12">12%</option><option value="18">{t('18% (commercial)')}</option></select>}</div>
+              {!abroad && <>
               <div className="field"><label className="label" htmlFor="pr-stamp">{t('Stamp duty % (estimate)')}</label><input id="pr-stamp" className="input" inputMode="decimal" value={price.stampPct} onChange={e => setPrice(p => ({ ...p, stampPct: e.target.value }))} /></div>
               <div className="field"><label className="label" htmlFor="pr-reg">{t('Registration (estimate)')}</label><input id="pr-reg" className="input" inputMode="decimal" value={price.registration} onChange={e => setPrice(p => ({ ...p, registration: e.target.value }))} placeholder="e.g. 30000" /></div>
+              </>}
             </div>
             <dl className="book-totals">
               <div><dt>{t('Agreement value')}</dt><dd>{full(totals.agreement)}</dd></div>
-              <div><dt>GST {totals.gstPct}%</dt><dd>{full(totals.gst)}</dd></div>
+              <div><dt>{t(home.tax)} {totals.gstPct}%</dt><dd>{full(totals.gst)}</dd></div>
               <div className="grand"><dt>{t('Total payable to you')}</dt><dd>{full(totals.total)}</dd></div>
               {totals.government > 0 && <div className="muted"><dt>{t('Stamp duty + registration (paid to the government, estimate)')}</dt><dd>{full(totals.government)}</dd></div>}
             </dl>
@@ -140,7 +144,7 @@ export default function BookingForm() {
           <div className="card-head"><div className="head-ico"><Icon name="calendar" /></div><div className="grow"><h2>{t('Payment plan')}</h2><span className="hint">{t('Saved as the deal’s instalments, with due-date reminders.')}</span></div></div>
           <div className="card-pad">
             <div className="field"><label className="label" htmlFor="bk-date">{t('Booking date')}</label><input id="bk-date" className="input" type="date" value={date} onChange={e => e.target.value && setDate(e.target.value)} style={{ maxWidth: 200 }} /></div>
-            <div className="chips-row">{PLAN_TEMPLATES.map(item => <button key={item.id} type="button" className={'chip' + (template === item.id ? ' on' : '')} onClick={() => setTemplate(item.id)}>{t(item.label)}</button>)}
+            <div className="chips-row">{PLAN_TEMPLATES.filter(x => !abroad || !x.india).map(item => <button key={item.id} type="button" className={'chip' + (template === item.id ? ' on' : '')} onClick={() => setTemplate(item.id)}>{t(item.label)}</button>)}
               <button type="button" className={'chip' + (template === 'custom' ? ' on' : '')} onClick={() => setTemplate('custom')}>{t('Custom')}</button></div>
             <ul className="plan-rows">
               {plan.map((r, i) => (
@@ -164,7 +168,7 @@ export default function BookingForm() {
           <div className="card-head"><div className="head-ico"><Icon name="check" /></div><div className="grow"><h2>{t('Booking amount received')}</h2><span className="hint">{t('Recorded against the first payment, with a numbered receipt. Leave empty if nothing was paid yet.')}</span></div></div>
           <div className="card-pad form-grid">
             <div className="field"><label className="label" htmlFor="tk-amt">{t('Amount')}</label><input id="tk-amt" className="input" inputMode="decimal" value={token.amount} onChange={e => setToken(t => ({ ...t, amount: e.target.value }))} placeholder={plan[0] ? String(plan[0].amount) : ''} /></div>
-            <div className="field"><label className="label" htmlFor="tk-mode">{t('Paid by')}</label><select id="tk-mode" className="select" value={token.mode} onChange={e => setToken(t => ({ ...t, mode: e.target.value }))}>{PAYMENT_MODES.map(m => <option key={m} value={m}>{t(m)}</option>)}</select></div>
+            <div className="field"><label className="label" htmlFor="tk-mode">{t('Paid by')}</label><select id="tk-mode" className="select" value={token.mode} onChange={e => setToken(t => ({ ...t, mode: e.target.value }))}>{home.modes.map(m => <option key={m} value={m}>{t(m)}</option>)}</select></div>
             <div className="full field"><label className="label" htmlFor="tk-ref">{t('Cheque / UTR number')}</label><input id="tk-ref" className="input" value={token.ref} maxLength={80} onChange={e => setToken(t => ({ ...t, ref: e.target.value }))} /></div>
           </div>
         </section>

@@ -22,11 +22,11 @@ export default async function SharedDoc({ params, searchParams }) {
   const { token } = await params;
   const doc = await docByToken(token);
   if (!doc) notFound();
-  const [billing, { t, lang, dict, other }] = await Promise.all([billingOf(doc.companyId), guestLang(doc.companyId, searchParams)]);
+  const [billing, { t, lang, dict, other, country }] = await Promise.all([billingOf(doc.companyId), guestLang(doc.companyId, searchParams)]);
   const answered = doc.kind === 'quote' && ['accepted', 'rejected'].includes(doc.status);
   return (
     <main className="print-page public">
-      <I18nProvider lang={lang} dict={dict}>
+      <I18nProvider lang={lang} country={country} dict={dict}>
         <PrintBar other={other}>{billing.legalName}</PrintBar>
         {doc.kind === 'quote' && doc.status === 'sent' && <Decide token={token} />}
       </I18nProvider>

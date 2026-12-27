@@ -12,5 +12,5 @@ export default async function AppLayout({ children }) {
   if (!user) redirect('/login');
   noteActive(user);
   const [lang, notice] = await Promise.all([pageLang(user), currentNotice()]);
-  return <Suspense><Shell user={user} lang={lang} dict={dictFor(lang)} notice={notice}>{children}</Shell></Suspense>;
+  return <Suspense><Shell user={user} lang={lang} dict={dictFor(lang, user.country)} notice={notice}>{children}</Shell></Suspense>;
 }

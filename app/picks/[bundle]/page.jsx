@@ -6,6 +6,7 @@ import { setupOf } from '@/lib/industries';
 import Icon from '../../components/icons';
 import { guestLang } from '@/lib/i18n/server';
 import GuestLang from '@/app/components/guest-lang';
+import { intlNumber } from '@/lib/phone';
 
 // The page a buyer sees when several properties were sent in one link. Each card opens that property's own page (/p/<token>).
 export const dynamic = 'force-dynamic';
@@ -34,17 +35,12 @@ export async function generateMetadata({ params, searchParams }) {
   };
 }
 
-const waNumber = phone => {
-  const d = String(phone).replace(/\D/g, '');
-  return d.length === 10 ? '91' + d : d;
-};
-
 export default async function PicksPage({ params, searchParams }) {
   const { bundle } = await params;
   const found = await bundleForToken(bundle);
   if (!found) notFound();
   const { share, items } = found;
-  const { t, other } = await guestLang(share.companyId, searchParams);
+  const { t, other, country } = await guestLang(share.companyId, searchParams);
   const T = setupOf({ industry: share.industry }).terms;
 
   const viewer = await currentUser().catch(() => null);
@@ -99,7 +95,7 @@ export default async function PicksPage({ params, searchParams }) {
       {share.agentPhone && (
         <nav className="pp-bar" aria-label={t('Contact')}>
           <a className="pp-btn ghost" href={`tel:${share.agentPhone}`}><Icon name="phone" />{t('Call')}</a>
-          <a className="pp-btn wa" href={`https://wa.me/${waNumber(share.agentPhone)}?text=${encodeURIComponent(hello)}`}><Icon name="whatsapp" />WhatsApp {agent.split(' ')[0]}</a>
+          <a className="pp-btn wa" href={`https://wa.me/${intlNumber(share.agentPhone, country)}?text=${encodeURIComponent(hello)}`}><Icon name="whatsapp" />WhatsApp {agent.split(' ')[0]}</a>
         </nav>
       )}
     </main>

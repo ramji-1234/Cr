@@ -4,6 +4,7 @@ import { route, fail } from '@/lib/api';
 import { maskLeads } from '@/lib/leads';
 import { audit } from '@/lib/audit';
 import { DEAL_COLUMNS, DEAL_FROM, DEAL_VISIBLE, visibleArgs } from '@/lib/sales';
+import { countryOf } from '@/lib/countries';
 
 // GET: every deal you can see (open, won and lost) as an Excel file. Works even after the plan ends.
 export const GET = route(async ({ user }) => {
@@ -13,13 +14,14 @@ export const GET = route(async ({ user }) => {
   audit(user, 'export.deals', `${rows.length} deal${rows.length === 1 ? '' : 's'}`);
   const zone = user.timeZone || 'Asia/Kolkata';
   const day = d => (d ? new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(d)) : '');
+  const sign = countryOf(user.country).symbol;
   const table = rows.map(d => ({
-    Deal: d.title, 'Value (₹)': d.value, 'Cost (₹)': d.cost, 'Profit (₹)': d.value - d.cost,
+    Deal: d.title, [`Value (${sign})`]: d.value, [`Cost (${sign})`]: d.cost, [`Profit (${sign})`]: d.value - d.cost,
     Status: d.status === 'open' ? 'Open' : d.status === 'won' ? 'Won' : 'Lost', Stage: d.status === 'open' ? d.stage : '',
     'Lost reason': d.lostReason ?? '', 'Lost note': d.lostNote ?? '', 'Expected close': d.expectedClose ? day(d.expectedClose + 'T12:00:00Z') : '',
     'Closed on': day(d.closedAt), Lead: d.leadName ?? '', 'Lead phone': d.leadPhone ?? '', Account: d.accountName ?? '', Owner: d.ownerName ?? '', 'Added on': day(d.createdAt),
   }));
-  const sheet = XLSX.utils.json_to_sheet(table.length ? table : [{ Deal: '', 'Value (₹)': '' }]);
+  const sheet = XLSX.utils.json_to_sheet(table.length ? table : [{ Deal: '', [`Value (${sign})`]: '' }]);
   const cols = Object.keys(table[0] ?? { Deal: 1 });
   sheet['!cols'] = cols.map(c => ({ wch: Math.min(40, Math.max(c.length + 2, ...table.slice(0, 200).map(r => String(r[c] ?? '').length + 1))) }));
   const phoneCol = cols.indexOf('Lead phone');

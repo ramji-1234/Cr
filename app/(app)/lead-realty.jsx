@@ -6,6 +6,7 @@ import { Modal, api, relativeTime, useToast, useT } from '../components/ui';
 import EmiCalculator from '../components/emi';
 import { OutcomeForm, VisitForm, VisitRow, loadProjects } from './visits/visit-ui';
 import { money } from '@/lib/deals';
+import { hereCode, isAbroad } from '@/lib/countries';
 
 // Real estate on the lead screen: project and channel partner, site visits, units held for the lead, bookings, EMI.
 export default function LeadRealty({ lead, canWork, team }) {
@@ -61,7 +62,7 @@ export default function LeadRealty({ lead, canWork, team }) {
       <div className="row-gap realty-actions">
         {canWork && <button className="btn btn-sm" onClick={() => setDialog({ type: 'new' })}><Icon name="calendar" />{t('Book site visit')}</button>}
         <Link className="btn btn-sm" href={`/inventory?lead=${lead.id}${info.projectId ? `&project=${info.projectId}` : ''}`}><Icon name="building" />{t('Units')}</Link>
-        <button className="btn btn-sm" onClick={() => setDialog({ type: 'emi' })}><Icon name="card" />EMI</button>
+        {!isAbroad(hereCode()) && <button className="btn btn-sm" onClick={() => setDialog({ type: 'emi' })}><Icon name="card" />EMI</button>}
       </div>
 
       {dialog?.type === 'new' && <VisitForm visit={{ lead, projectId: info.projectId ?? undefined }} team={team} onClose={() => setDialog(null)} onSaved={done} />}

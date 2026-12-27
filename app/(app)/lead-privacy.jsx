@@ -75,7 +75,7 @@ export default function LeadPrivacy({ lead, canWork, onChange }) {
       <div className="section-title">{t('Consent and privacy')}</div>
       <div className="privacy-row">
         <span className={'consent-dot ' + (lead.consent ?? 'unknown')} aria-hidden="true" />
-        <span className="grow">{status}{lead.dnd && <span className="badge badge-red" title={t.msg(lead.dndSource) ?? ''}>DND</span>}</span>
+        <span className="grow">{status}{lead.dnd && <span className="badge badge-red" title={t.msg(lead.dndSource) ?? ''}>{t('DND')}</span>}</span>
       </div>
       {canWork && (
         <div className="row-gap">

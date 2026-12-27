@@ -7,7 +7,7 @@ import { audit } from '@/lib/audit';
 export const GET = route(async ({ user }) => json({ billing: await billingOf(user.companyId) }), { anyPlan: true });
 
 export const PUT = route(async ({ request, user }) => {
-  const r = cleanBilling(await readBody(request) ?? {});
+  const r = cleanBilling(await readBody(request) ?? {}, user.country);
   if (r.error) return fail(r.error);
   await query('UPDATE companies SET billing = $2::jsonb WHERE id = $1', [user.companyId, JSON.stringify(r.billing)]);
   audit(user, 'settings.change', 'Billing details (GSTIN, bank, invoice numbering)');

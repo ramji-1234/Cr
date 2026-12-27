@@ -11,6 +11,7 @@ import { deviceName, makeT } from '@/lib/i18n/translate';
 import { LANGUAGES, LANG_COOKIE } from '@/lib/i18n/languages';
 import { SIGN_IN_ROBOT } from '@/lib/features';
 import { mobileNumber } from '@/lib/phone';
+import { countryOf, countryOfZone, isAbroad } from '@/lib/countries';
 import SoftRing, { SwapText, pause, wantsStill } from './components/soft-ring';
 
 // The language picker on the sign-in pages: remembered in a cookie (and saved to the profile once signed in).
@@ -32,13 +33,15 @@ export function LanguagePick({ lang, label = 'Language' }) {
   );
 }
 
+const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
+
 // Google's own four-colour mark (their branding rules ask for it unchanged).
 const GoogleMark = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
 );
 
 // The picture beside each field.
-const FIELD_ICON = { company: 'briefcase', industry: 'target', name: 'user', phone: 'phone', email: 'mail', password: 'lock', code: 'shield' };
+const FIELD_ICON = { country: 'globe', company: 'briefcase', industry: 'target', name: 'user', phone: 'phone', email: 'mail', password: 'lock', code: 'shield' };
 
 // Shared sign-in / sign-up page. fields: [{ name, label, type?, autoComplete?, placeholder?, options?, value? (the option chosen at first),
 //   why? (shown instead of the subtitle while this field is open) }]
@@ -48,9 +51,14 @@ const FIELD_ICON = { company: 'briefcase', industry: 'target', name: 'user', pho
 // google: address of the "Continue with Google" button. notice: an error to show at first. note: a hint above the fields.
 // auto: send the form by itself on arrival. icon: the picture in the ring. success: the line under “You’re in”.
 // at: 'login' or 'signup' shows the switch between the two, and onSwitch(to) moves there (app/auth-switch.jsx).
+// from: the country in the address (?country=US). Otherwise the device's time zone decides which one is chosen at first.
+// abroad: { subtitle, after, company } used instead when they are not from India. company: the sample company name.
 // title, subtitle, labels, submit and footer come already translated from the page (lib/i18n/server.js); dict translates the rest.
-export default function AuthForm({ title, subtitle, endpoint, fields, submit, footer, hidden, message = false, aside, after = '/', lang = 'en', dict, google, notice = '', note, auto = false, icon = 'finger', success, at = null, onSwitch }) {
+export default function AuthForm({ title, subtitle: said, endpoint, fields, submit, footer, hidden, message = false, aside, after: next = '/', lang = 'en', dict, google, notice = '', note, auto = false, icon = 'finger', success, at = null, onSwitch, from = null, abroad = {} }) {
   const t = useMemo(() => makeT(dict), [dict]);
+  const [country, setCountry] = useState(from ?? 'IN');
+  useEffect(() => { if (!from) setCountry(countryOfZone(deviceZone())); }, [from]);
+  const far = isAbroad(country), subtitle = (far && abroad.subtitle) || said, after = (far && abroad.after) || next;
   const router = useRouter();
   const form = useRef(null);
   const [error, setError] = useState(notice);
@@ -90,7 +98,7 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
     unlock();
     const inputs = view.fields.map(f => event.target.elements.namedItem(f.name));
     // Browsers check an email address by themselves, but not a phone number.
-    view.fields.forEach((f, i) => { if (f.type === 'tel') inputs[i].setCustomValidity(!inputs[i].value || mobileNumber(inputs[i].value) ? '' : t('That phone number is not valid.')); });
+    view.fields.forEach((f, i) => { if (f.type === 'tel') inputs[i].setCustomValidity(!inputs[i].value || mobileNumber(inputs[i].value, country) ? '' : t('That phone number is not valid.')); });
     // This field has to be right before the next one slides in.
     if (inputs[step] && !inputs[step].reportValidity()) return;
     setError('');
@@ -113,7 +121,7 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
       const response = await fetch(move ? '/api/auth/google/finish' : device ? '/api/auth/login/device' : ticket ? '/api/auth/login/code' : endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(move ? { confirm: true } : device ? { ticket: device.ticket, code: values.code } : ticket ? { ticket, code: values.code } : { ...values, ...hidden }),
+        body: JSON.stringify(move ? { confirm: true } : device ? { ticket: device.ticket, code: values.code } : ticket ? { ticket, code: values.code } : { ...values, ...hidden, ...(values.country && { zone: deviceZone() }) }),
       });
       const data = await response.json().catch(() => ({}));
       if ((ticket || device) && response.status === 401) { setTicket(null); setDevice(null); setStep(0); throw new Error(t(data.error || 'Please sign in again.')); }
@@ -172,10 +180,10 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
         {SIGN_IN_ROBOT && <div className="aa-robot" aria-hidden="true">
           <div className="aa-robot-glow" />
           <Robot className="aa-robot-3d" label="" />
-          <div className="aa-bubble"><span className="ai-dot" /><span>Ask TAG<b>{t('“Call Priya first!”')}</b></span></div>
+          <div className="aa-bubble"><span className="ai-dot" /><span>Ask TAG<b>{t(far ? '“Call Sarah first!”' : '“Call Priya first!”')}</b></span></div>
         </div>}
         <div className="aa-main">
-          <span className="aa-eyebrow"><span className="aa-dot" />{t('The calling CRM for Indian sales teams')}</span>
+          <span className="aa-eyebrow"><span className="aa-dot" />{t(far ? 'The calling CRM for sales teams' : 'The calling CRM for Indian sales teams')}</span>
           <h1>{t('Every lead called.')}<br /><em>{t('Every deal followed up.')}</em></h1>
           <p className="lead">{t('Import your leads, call them in the right order and let Ask TAG write the follow-up. Built for teams that sell on the phone.')}</p>
 
@@ -191,11 +199,15 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
               <div><b>6</b><small>{t('Meetings booked')}</small></div>
             </div>
             <ul className="aa-rows">
-              {[
+              {(far ? [
+                ['SM', 'Sarah Miller', 'Website enquiry', 92, 'Call first', 'hot'],
+                ['JW', 'James Wilson', 'Facebook ad', 78, 'Callback 4 PM', 'warm'],
+                ['EC', 'Emma Clark', 'Google ad', 64, 'New', 'new'],
+              ] : [
                 ['PS', 'Priya Sharma', 'Website enquiry · Pune', 92, 'Call first', 'hot'],
                 ['RM', 'Rahul Mehta', 'Facebook ad · Mumbai', 78, 'Callback 4 PM', 'warm'],
                 ['AK', 'Anita Kapoor', 'IndiaMART · Delhi', 64, 'New', 'new'],
-              ].map(([i, n, src, score, tag, tone]) => (
+              ]).map(([i, n, src, score, tag, tone]) => (
                 <li key={n}>
                   <span className={'aa-av ' + tone}>{i}</span>
                   <span className="grow"><strong>{n}</strong><small>{t(src)}</small></span>
@@ -214,7 +226,7 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
         </div>
         <div className="aa-foot">
           <span><Icon name="lock" size={13} />{t('Two-step sign-in')}</span>
-          <span><Icon name="shield" size={13} />{t('DPDP-ready privacy tools')}</span>
+          <span><Icon name="shield" size={13} />{t(far ? 'Privacy tools included' : 'DPDP-ready privacy tools')}</span>
           <span>© Taskaura Global</span>
         </div>
       </section>
@@ -247,14 +259,18 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
                     <label className="soft-step" key={f.name} data-here={i === step || undefined}>
                       <Icon name={FIELD_ICON[f.name] ?? 'edit'} strokeWidth={1.5} />
                       <span className="soft-label">{f.label}</span>
-                      {f.options ? (
+                      {f.name === 'country' ? (
+                        <select name="country" value={country} autoComplete="country" required onChange={e => setCountry(e.target.value)} onFocus={() => setStep(i)}>
+                          {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
+                      ) : f.options ? (
                         <select name={f.name} defaultValue={f.value ?? f.options[0].value} required onFocus={() => setStep(i)}>
                           {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
                       ) : f.code ? (
                         <input className="soft-code" name={f.name} inputMode="numeric" autoComplete="one-time-code" placeholder="123 456" required autoFocus maxLength={f.maxLength} />
                       ) : (
-                        <input name={f.name} type={f.type || 'text'} autoComplete={f.autoComplete} placeholder={f.placeholder} defaultValue={f.value} required={!f.optional} enterKeyHint={i < last ? 'next' : 'go'}
+                        <input name={f.name} type={f.type || 'text'} autoComplete={f.autoComplete} placeholder={f.type === 'tel' ? countryOf(country).phone : (far && abroad[f.name]) || f.placeholder} defaultValue={f.value} required={!f.optional} enterKeyHint={i < last ? 'next' : 'go'}
                           minLength={f.autoComplete === 'new-password' ? 8 : undefined} onFocus={() => setStep(i)} />
                       )}
                     </label>

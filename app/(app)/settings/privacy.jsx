@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/icons';
-import { api, useToast, useT } from '../../components/ui';
+import { api, useSession, useToast, useT } from '../../components/ui';
+import { isAbroad } from '@/lib/countries';
 import { RETENTION_ACTIONS, RETENTION_MONTHS } from '@/lib/security-rules';
+import { countText } from '@/lib/countries';
 
 // Privacy and DND (India's DPDP Act 2023 and TRAI's Do Not Disturb rules). Owners and admins.
 export default function PrivacySettings() {
@@ -84,6 +86,7 @@ function DndList({ onChange }) {
   const t = useT();
   const toast = useToast();
   const [d, setD] = useState(null);
+  const user = useSession();
   const [paste, setPaste] = useState('');
   const [busy, setBusy] = useState(false);
   const file = useRef();
@@ -94,7 +97,8 @@ function DndList({ onChange }) {
   async function send(text, replace = false) {
     // Any run of 10+ digits (with spaces, dashes or +91) is a number.
     // Several numbers run together on one line ("9876543210 9123456789") are split back into 10-digit numbers.
-    const numbers = (String(text).match(/\+?\d[\d \t-]{8,}\d/g) ?? []).map(n => n.replace(/\D/g, ''))
+    // Outside India: "(415) 555-0132" too, and "415,5550132" as the US register writes it. The server reads them by country.
+    const numbers = isAbroad(user.country) ? String(text).replace(/^(\d{3}),(\d{7})\b/gm, '$1$2').match(/\+?\(?\d[\d ().\t-]{7,}\d/g) ?? [] : (String(text).match(/\+?\d[\d \t-]{8,}\d/g) ?? []).map(n => n.replace(/\D/g, ''))
       .flatMap(n => (n.length > 15 && n.length % 10 === 0 ? n.match(/\d{10}/g) : [n])).filter(n => n.length >= 10);
     if (!numbers.length) { toast(t('No phone numbers found. Each needs at least 10 digits.'), true); return; }
     setBusy(true);
@@ -121,7 +125,7 @@ function DndList({ onChange }) {
   return (
     <>
       <p className="hint" style={{ margin: 0 }}>
-        {d.numbers ? <>{t.rich(d.numbers === 1 ? '{numbers} number on your list.' : '{numbers} numbers on your list.', { numbers: <b>{d.numbers.toLocaleString('en-IN')}</b> })} </> : t('Your list is empty.') + ' '}
+        {d.numbers ? <>{t.rich(d.numbers === 1 ? '{numbers} number on your list.' : '{numbers} numbers on your list.', { numbers: <b>{countText(d.numbers)}</b> })} </> : t('Your list is empty.') + ' '}
         {t('Leads with these numbers are marked DND now and whenever they arrive later. Your team sees a warning before calling or messaging them, and automatic messages to them are not sent.')}
       </p>
       <textarea className="textarea" rows={2} value={paste} onChange={e => setPaste(e.target.value)} placeholder={t('Paste numbers here, any format, one or many per line')} aria-label={t('Numbers to add')} />

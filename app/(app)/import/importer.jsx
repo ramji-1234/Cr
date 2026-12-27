@@ -4,13 +4,17 @@ import Link from 'next/link';
 import Icon from '../../components/icons';
 import { api, isAdmin, leadsOthers, useSession, useToast, useT } from '../../components/ui';
 import { ACCEPT, FORMATS, analyseText, finalise, leadsFromTable, readFile } from '../../components/lead-parser';
-import { SOURCES } from '../lead-tags';
+import { isAbroad } from '@/lib/countries';
+import { sourcesHere } from '../lead-tags';
 
 const BATCH = 2000;
 const PREVIEW_ROWS = 200;
 const SAMPLE = `Name\tPhone\tBudget\tLocation
 Rajesh Kumar\t+91 98765 43210\t80L\tWakad
 Priya Sharma\t99887 76655\t1.2Cr\tBaner`;
+const SAMPLE_ABROAD = `Name\tPhone\tBudget\tLocation
+Sarah Miller\t+1 415 555 0132\t45k\tAustin
+James Wilson\t+44 7700 900123\t1.2m\tLondon`;
 
 export default function Importer() {
   const t = useT();
@@ -174,7 +178,7 @@ export default function Importer() {
         <div className="card card-pad paste-box">
           <label className="label" htmlFor="paste">{t('Paste your leads')}</label>
           <p className="hint" style={{ marginBottom: 10 }}>{t('Copy rows straight from Excel or Google Sheets (headers welcome), a WhatsApp chat, notes, or a plain list of numbers. Thousands at once is fine.')}</p>
-          <textarea id="paste" className="textarea" value={paste} onChange={e => setPaste(e.target.value)} placeholder={SAMPLE} spellCheck={false} />
+          <textarea id="paste" className="textarea" value={paste} onChange={e => setPaste(e.target.value)} placeholder={isAbroad(user.country) ? SAMPLE_ABROAD : SAMPLE} spellCheck={false} />
           <div className="paste-tools">
             <span className="hint">{paste ? t('{n} lines', { n: paste.split(/\r?\n/).filter(l => l.trim()).length.toLocaleString() }) : t('Tip: in Excel select the Name and Phone columns, copy, then paste here.')}</span>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -234,7 +238,7 @@ export default function Importer() {
                 <div className="field">
                   <label className="label" htmlFor="imp-source">{t('Where did these leads come from?')}</label>
                   <input id="imp-source" className="input" list="imp-sources" value={leadSource} onChange={e => setLeadSource(e.target.value)} maxLength={60} placeholder={t('e.g. Facebook ad, Website, 99acres')} />
-                  <datalist id="imp-sources">{SOURCES.map(x => <option key={x} value={x} />)}</datalist>
+                  <datalist id="imp-sources">{sourcesHere().map(x => <option key={x} value={x} />)}</datalist>
                   <span className="hint">{t('A “Source” column in your file wins for its rows.')}</span>
                 </div>
                 <div className="field">

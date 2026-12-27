@@ -2,6 +2,7 @@ import { route, json, fail, readBody, text } from '@/lib/api';
 import { aiName, askAI } from '@/lib/ai';
 import { readBrochureText } from '@/lib/properties';
 import { setupOf } from '@/lib/industries';
+import { isAbroad } from '@/lib/countries';
 
 const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['name', 'kind', 'price', 'location', 'features', 'description'],
@@ -22,12 +23,12 @@ export const POST = route(async ({ request, user }) => {
   const words = text(body?.text, 12000);
   if (!words) return fail('No text found in the brochure.');
   const ai = await askAI({
-    system: `You read brochures for an Indian business in ${setup.label.toLowerCase()} (it sells ${setup.terms.items}) and pull out the facts a sales caller needs. Only use facts written in the brochure; leave a field empty when it is not there.`,
+    system: `You read brochures for ${isAbroad(user.country) ? 'a' : 'an Indian'} business in ${setup.label.toLowerCase()} (it sells ${setup.terms.items}) and pull out the facts a sales caller needs. Only use facts written in the brochure; leave a field empty when it is not there.`,
     messages: [{ role: 'user', content: `File name: ${text(body?.fileName, 200)}\n\nBrochure text:\n${words}` }],
     schema: SCHEMA, maxTokens: 1500,
   });
   if (ai) return json({ ...ai, features: ai.features.slice(0, 10), by: aiName() });
-  const found = readBrochureText(words);
+  const found = readBrochureText(words, user.country);
   // The built-in reader knows property brochures; for other businesses keep only what applies anywhere.
   if (!setup.terms.places) found.location = '';
   return json({ ...found, name: '', by: 'rules' });

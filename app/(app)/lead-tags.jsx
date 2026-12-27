@@ -3,10 +3,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from '../components/icons';
 import { api, useToast, useT } from '../components/ui';
+import { hereCode, isAbroad } from '@/lib/countries';
 
 // Common places leads come from, offered as suggestions (any text is allowed).
 export const SOURCES = ['Facebook ad', 'Instagram', 'Google ad', 'Website', 'WhatsApp', 'Walk-in', 'Referral', 'Cold call',
   '99acres', 'MagicBricks', 'Housing.com', 'JustDial', 'IndiaMART', 'LinkedIn', 'Exhibition', 'Old database'];
+const INDIAN = ['99acres', 'MagicBricks', 'Housing.com', 'JustDial', 'IndiaMART'];
+export const sourcesHere = () => (isAbroad(hereCode()) ? SOURCES.filter(s => !INDIAN.includes(s)) : SOURCES);
 
 // A source that is just the import file's name isn't useful to show as a "source".
 export const showSource = s => (s && s !== 'import' && !/\.(xlsx?|csv|pdf|vcf|txt|png|jpe?g)$/i.test(s) ? s : '');
@@ -82,7 +85,7 @@ export function LeadLabels({ lead, known = [], canEdit, onChange }) {
       </div>
       <span className="labels-k"><Icon name="briefcase" size={13} />{t('Works at')}</span>
       <WorksAt lead={lead} canEdit={canEdit} save={save} />
-      <datalist id="lead-sources">{SOURCES.map(s => <option key={s} value={s}>{t(s) === s ? undefined : t(s)}</option>)}</datalist>
+      <datalist id="lead-sources">{sourcesHere().map(s => <option key={s} value={s}>{t(s) === s ? undefined : t(s)}</option>)}</datalist>
       <datalist id="lead-tags">{known.filter(t => !tags.includes(t)).map(t => <option key={t} value={t} />)}</datalist>
     </div>
   );

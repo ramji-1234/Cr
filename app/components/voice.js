@@ -1,6 +1,6 @@
 'use client';
 // Ask TAG's voice. Uses the owner's custom voice from the server when one is set up, then TAG's own voice
-// (also made by the server, English only), otherwise the most natural voice this browser has (Indian English first).
+// (also made by the server, English only), otherwise the most natural voice this browser has (Indian English first; British, American or Australian for companies there).
 
 const KEY = 'tag.crm.voice';
 let server = null; // which voice the server has: { cloned, tag }, once asked
@@ -28,13 +28,13 @@ function rank(v) {
     const want = speechLang.split('-')[0];
     if (!v.lang?.toLowerCase().startsWith(want)) return -100;
     s += v.lang === speechLang ? 40 : 30;
-  } else if (v.lang === 'en-IN') s += 40;
+  } else if (v.lang === speechLang) s += 40;
   else if (v.lang?.startsWith('en-GB')) s += 18;
   else if (v.lang?.startsWith('en')) s += 12;
   else return -100;
   if (/natural|neural|premium|enhanced|wavenet|studio/.test(n)) s += 50;
   if (/google/.test(n)) s += 25;
-  if (/rishi|veena|lekha|isha|neerja|prabhat|heera|ravi|aditi|kajal/.test(n)) s += 20;
+  if (speechLang.endsWith('-IN') && /rishi|veena|lekha|isha|neerja|prabhat|heera|ravi|aditi|kajal/.test(n)) s += 20;
   if (/samantha|daniel|karen|moira|serena|ava|zoe|evan/.test(n)) s += 10;
   if (/compact|espeak|novelty|bad news|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|albert|jester|organ|superstar|wobble|fred|junior|ralph|kathy/.test(n)) s -= 80;
   return s;

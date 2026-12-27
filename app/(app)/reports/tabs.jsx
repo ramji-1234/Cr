@@ -8,6 +8,7 @@ import { money } from '@/lib/deals';
 import { Tile } from './reports';
 import { sourceText } from '../lead-tags';
 import { dateLang } from '@/lib/i18n/languages';
+import { countText, moneySign } from '@/lib/countries';
 
 // ---------- shared: date range, loading, Excel ----------
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -21,7 +22,7 @@ export const PRESETS = [
   ['90d', 'Last 90 days', () => [daysAgo(89), daysAgo(0)]],
 ];
 const dayLabel = key => new Date(key + 'T00:00').toLocaleDateString(dateLang(), { day: 'numeric', month: 'short' });
-const count = v => Number(v ?? 0).toLocaleString('en-IN');
+const count = countText;
 const pct = v => (v === null || v === undefined ? '–' : v + '%');
 const talk = (s, t) => (!s ? t('{n} min', { n: 0 }) : s >= 3600 ? t('{h}h {m}m', { h: Math.floor(s / 3600), m: Math.round((s % 3600) / 60) }) : s >= 60 ? t('{n} min', { n: Math.round(s / 60) }) : t('{n}s', { n: s }));
 // 7 am to 10 pm, and more only when somebody called earlier or later.
@@ -171,7 +172,7 @@ export function LeadsTab({ range, setRange, person, who }) {
     Funnel: [...data.funnel.map(f => ({ Stage: f.name, 'Leads that got this far': f.reached, '% of leads': f.ofAll, '% of the step before': f.fromPrevious ?? '' })),
       ...data.outcomes.map(o => ({ Stage: o.name, 'Leads that got this far': o.reached, '% of leads': '', '% of the step before': 'outcome' }))],
     'Stage now': data.stages.map(x => ({ Stage: x.name, Leads: x.leads })),
-    Sources: data.sources.map(x => ({ Source: x.source, Leads: x.leads, Called: x.contacted, 'Called %': x.contactRate, Won: x.converted, 'Won %': x.conversionRate, 'Deals won': x.dealsWon, 'Sales (₹)': x.revenue })),
+    Sources: data.sources.map(x => ({ Source: x.source, Leads: x.leads, Called: x.contacted, 'Called %': x.contactRate, Won: x.converted, 'Won %': x.conversionRate, 'Deals won': x.dealsWon, [`Sales (${moneySign()})`]: x.revenue })),
     'Stage moves': data.moves.map(m => ({ From: m.from, To: m.to, Leads: m.leads })),
     'Lead age': data.ages.map(a => ({ Age: a.label, 'Open leads': a.leads })),
     'Never called': data.untouched.map(l => ({ Name: l.name, Phone: l.phone, Source: l.source ?? '', 'Assigned to': l.assignedName ?? '', 'Added on': l.createdAt?.slice(0, 10) })),
@@ -241,11 +242,11 @@ export function PipelineTab({ range, setRange, person, who }) {
   const { data, error } = useReport('pipeline', range, person);
   const s = data?.summary;
   const download = () => excel(fileName('pipeline', range, who), {
-    'Open by stage': data.byStage.map(x => ({ Stage: x.stage, 'Chance %': x.chance, Deals: x.deals, 'Value (₹)': x.value, 'Likely (₹)': Math.round(x.weighted) })),
-    'Won and lost by month': data.months.map(m => ({ Month: m.month, Won: m.won, 'Won (₹)': m.wonValue, Lost: m.lost, 'Lost (₹)': m.lostValue })),
-    'By person': data.people.map(p => ({ Name: p.name, Won: p.won, 'Won (₹)': p.wonValue, Lost: p.lost, 'Win rate %': p.winRate ?? '', 'Average deal (₹)': p.averageDeal ? Math.round(p.averageDeal) : '',
-      'Sales cycle (days)': p.cycleDays ?? '', 'Open deals': p.openDeals, 'Open (₹)': p.openValue })),
-    'Lost reasons': data.reasons.map(r => ({ Reason: r.reason, Deals: r.deals, 'Value (₹)': r.value })),
+    'Open by stage': data.byStage.map(x => ({ Stage: x.stage, 'Chance %': x.chance, Deals: x.deals, [`Value (${moneySign()})`]: x.value, [`Likely (${moneySign()})`]: Math.round(x.weighted) })),
+    'Won and lost by month': data.months.map(m => ({ Month: m.month, Won: m.won, [`Won (${moneySign()})`]: m.wonValue, Lost: m.lost, [`Lost (${moneySign()})`]: m.lostValue })),
+    'By person': data.people.map(p => ({ Name: p.name, Won: p.won, [`Won (${moneySign()})`]: p.wonValue, Lost: p.lost, 'Win rate %': p.winRate ?? '', [`Average deal (${moneySign()})`]: p.averageDeal ? Math.round(p.averageDeal) : '',
+      'Sales cycle (days)': p.cycleDays ?? '', 'Open deals': p.openDeals, [`Open (${moneySign()})`]: p.openValue })),
+    'Lost reasons': data.reasons.map(r => ({ Reason: r.reason, Deals: r.deals, [`Value (${moneySign()})`]: r.value })),
   });
   return (
     <>
@@ -344,9 +345,9 @@ export function ProjectsTab({ range, setRange, person, who }) {
   const { data, error } = useReport('projects', range, person);
   const s = data?.summary;
   const download = () => excel(fileName('projects', range, who), {
-    Projects: data.projects.map(p => ({ Project: p.name, 'New leads': p.leads, 'Site visits': p.visits, 'Visits done': p.visitsDone, Bookings: p.bookings, 'Booked (₹)': p.value,
+    Projects: data.projects.map(p => ({ Project: p.name, 'New leads': p.leads, 'Site visits': p.visits, 'Visits done': p.visitsDone, Bookings: p.bookings, [`Booked (${moneySign()})`]: p.value,
       'Units available': p.units.available ?? 0, 'On hold': p.units.hold ?? 0, 'Booked units': p.units.booked ?? 0, Sold: p.units.sold ?? 0 })),
-    'Channel partners': data.partners.map(p => ({ Partner: p.name, Firm: p.firm, 'New leads': p.leads, 'Visits done': p.visitsDone, Bookings: p.bookings, 'Booked (₹)': p.value, 'Commission (₹)': p.commission })),
+    'Channel partners': data.partners.map(p => ({ Partner: p.name, Firm: p.firm, 'New leads': p.leads, 'Visits done': p.visitsDone, Bookings: p.bookings, [`Booked (${moneySign()})`]: p.value, [`Commission (${moneySign()})`]: p.commission })),
   });
   return (
     <>

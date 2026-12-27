@@ -9,10 +9,11 @@ import { sourceText } from '../lead-tags';
 import { HBars, PRESETS, RangeBar, excel } from '../reports/tabs';
 import { money } from '@/lib/deals';
 import { dateLang } from '@/lib/i18n/languages';
+import { countText } from '@/lib/countries';
 
 // The whole business on one page: totals against the period before, what stands out, and a chart for each question an
 // owner asks. Every chart can be switched to a table. Numbers come from the same queries as Reports (lib/business.js).
-const count = v => Math.round(Number(v ?? 0)).toLocaleString('en-IN');
+const count = v => countText(Math.round(Number(v ?? 0)));
 const rupee = (v, short) => money(v ?? 0, short ?? true);
 const pct = v => (v === null || v === undefined ? '–' : v + '%');
 const dateOf = key => new Date(key + 'T00:00');

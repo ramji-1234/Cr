@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Icon from '../../components/icons';
-import { api, useToast, useT } from '../../components/ui';
+import { api, useSession, useToast, useT } from '../../components/ui';
+import { isAbroad } from '@/lib/countries';
 import { forgetMessaging } from '../lead-messages';
 
 const INFO = {
@@ -13,6 +14,14 @@ const INFO = {
     outside: 'India requires DLT registration (your business, a 6-letter sender ID and each message template) with a telecom operator before any SMS goes out. It takes a few days.' },
   telephony: { title: 'Cloud calling', icon: 'phone', intro: 'Click to call through Exotel or Twilio: your phone rings, then the lead is connected. Duration and recording come back to the lead.',
     outside: 'Needs an Exotel or Twilio account and a virtual number (ExoPhone). Each salesperson adds their mobile number in Profile. Results only come back once TAG CRM is hosted on a public address.' },
+};
+
+// Outside India both go through Twilio, and nothing has to be registered on DLT.
+const ABROAD = {
+  sms: { title: 'SMS', icon: 'chat', intro: 'Send SMS to leads through Twilio and read their replies here.',
+    outside: 'Needs a Twilio account and a number that can send SMS. In the United States, Twilio registers your business before you can text (A2P 10DLC). It can take a few days.' },
+  telephony: { title: 'Cloud calling', icon: 'phone', intro: 'Click to call through Twilio: your phone rings, then the lead is connected. Duration and recording come back to the lead.',
+    outside: 'Needs a Twilio account and a phone number there. Each salesperson adds their mobile number in Profile. In many places you must tell people that a call is recorded.' },
 };
 
 export default function Channels() {
@@ -35,7 +44,8 @@ export default function Channels() {
 function Channel({ kind, view, fields, onSaved }) {
   const t = useT();
   const toast = useToast();
-  const info = INFO[kind];
+  const { country } = useSession();
+  const info = (isAbroad(country) && ABROAD[kind]) || INFO[kind];
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState(() => Object.fromEntries(fields.map(f => [f.key, f.secret ? '' : view.values[f.key] ?? (f.options ? f.options[0][0] : '')])));
   const [busy, setBusy] = useState('');
@@ -93,7 +103,7 @@ function Channel({ kind, view, fields, onSaved }) {
           </div>
           {view.callbackUrl && (
             <div className="callback-box">
-              <span className="label">{kind === 'whatsapp' ? t('Paste these into Meta → WhatsApp → Configuration → Webhook') : t('Results come back to this address (set automatically on each call)')}</span>
+              <span className="label">{kind === 'whatsapp' ? t('Paste these into Meta → WhatsApp → Configuration → Webhook') : kind === 'sms' ? t('To read replies here, paste this in Twilio: your number → Messaging → “A message comes in”') : t('Results come back to this address (set automatically on each call)')}</span>
               <CopyLine label={t('Callback URL')} value={view.callbackUrl} />
               {kind === 'whatsapp' && <CopyLine label={t('Verify token')} value={view.verifyToken} />}
               {kind === 'whatsapp' && <small className="hint">{t('Then subscribe to the “messages” field.')}</small>}

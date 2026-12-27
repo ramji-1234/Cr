@@ -12,7 +12,7 @@ export default function Services() {
         <h1>{t('What you need, we will create')}</h1>
         <p>{t('Automation, apps, websites, software and Meta ads, made by our team for your business.')}</p>
       </div></div>
-      <ExpertServices company={user.companyName} person={user} />
+      <ExpertServices company={user.companyName} person={user} country={user.country} />
     </>
   );
 }

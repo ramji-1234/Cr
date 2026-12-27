@@ -13,17 +13,18 @@ import { PLAN_NAMES } from '@/lib/plans';
 import { PERIODS, TOPICS, isReportQuestion, readQuestion, reportFacts } from '@/lib/ask-reports';
 import { maskPhone } from '@/lib/permissions';
 import { replyLanguageRule } from '@/lib/i18n/languages';
+import { countryOf, inCountry, isAbroad } from '@/lib/countries';
 
 // Ask TAG chat. It answers questions and takes actions: reminders, callbacks, site visits.
 // With ANTHROPIC_API_KEY set, Claude runs it with tools; with GEMINI_API_KEY, Gemini does; otherwise built-in rules do.
 
-const systemFor = (setup, lang) => `You are Ask TAG, the AI assistant and robot inside TAG CRM, a calling CRM for sales teams in India.
+const systemFor = (setup, lang, country) => `You are Ask TAG, the AI assistant and robot inside TAG CRM, a calling CRM for sales teams${inCountry(country)}.
 This company works in ${setup.label.toLowerCase()}. Its lead stages are: ${setup.stages.map(x => x.name).join(', ')}. Its main meeting is called a ${setup.terms.meeting}.
 You help callers and managers run their day: who to call today, which callbacks were missed, who on the team is calling,
 and you take actions with your tools: set reminders, set callbacks, book ${setup.terms.meetings} (meetings), mark reminders done.
 Rules:
 - Use get_agenda for anything about today, missed callbacks, reminders, new leads or the team. Never invent leads, times or numbers.
-- Use get_report for sales, profit or loss, pipeline, targets, calls over a period, conversions and lead sources ("what's my pipeline this month?"). Say money in Indian style (lakh, crore). A manager hears about the whole company; a caller about their own work.
+- Use get_report for sales, profit or loss, pipeline, targets, calls over a period, conversions and lead sources ("what's my pipeline this month?"). Say money in ${isAbroad(country) ? countryOf(country).currency : 'Indian style (lakh, crore)'}. A manager hears about the whole company; a caller about their own work.
 - To act on a lead by name, use find_leads first. If several leads match, ask which one. If none match, say so.
 - Times: the user's local time zone and current time are given. Convert "tomorrow 5 pm" etc. into an ISO 8601 time with the right offset. If no time is given for a reminder or callback, ask for one.
 - After acting, confirm in one short sentence with the name and the time in plain words (for example "Done. I'll remind you to call Rahul tomorrow at 5 pm.").
@@ -124,7 +125,7 @@ async function withGemini(history, ctx) {
     veil = makeVeil([...leads.map(l => l.name), ...await teamNames(ctx.user)]);
   }
   return chatGemini({
-    system: systemFor(setup, ctx.user.language), history: withContext(history, ctx, !veil), tools: TOOLS, veil,
+    system: systemFor(setup, ctx.user.language, ctx.user.country), history: withContext(history, ctx, !veil), tools: TOOLS, veil,
     runTool: (name, input) => runTool(name, input, ctx),
   });
 }
@@ -134,7 +135,7 @@ async function withClaude(history, ctx) {
   const messages = withContext(history, ctx);
   for (let turn = 0; turn < 8; turn++) {
     const response = await client.beta.messages.create({
-      model: MODEL, max_tokens: 4000, system: systemFor(setupOf(ctx.user), ctx.user.language), tools: TOOLS, messages,
+      model: MODEL, max_tokens: 4000, system: systemFor(setupOf(ctx.user), ctx.user.language, ctx.user.country), tools: TOOLS, messages,
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       output_config: { effort: 'low' },
     });

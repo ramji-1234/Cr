@@ -4,6 +4,7 @@ import { Modal } from '../../../components/ui';
 import { PAID_BY } from '@/lib/admin-kinds';
 import { PLANS, periodText, quote } from '@/lib/plans';
 import { INDUSTRIES } from '@/lib/industries';
+import { COUNTRIES } from '@/lib/countries';
 import { Field, dayOf, industryLabel, planLabel, todayKey } from '../../parts';
 
 // The windows that change a company's plan. The server checks everything again.
@@ -53,6 +54,20 @@ export function ChangeType({ c, act, busy, onClose }) {
         <Field label="Their plan is for"><select className="select" value={industry} onChange={e => setIndustry(e.target.value)}>{Object.entries(INDUSTRIES).map(([id, t]) => <option key={id} value={id}>{t.label}</option>)}</select></Field>
         <label className="toggle"><input type="checkbox" checked={stages} onChange={e => setStages(e.target.checked)} /> Also use its lead stages. Their leads move to the matching stage.</label>
         <Buttons onClose={onClose} busy={busy} yes={`Change to ${industryLabel(industry)}`} off={industry === c.industry} />
+      </form>
+    </Modal>
+  );
+}
+
+// Where they are from: their phone numbers, money, tax words and TAG CRM prices follow it.
+export function ChangeCountry({ c, act, busy, onClose }) {
+  const [country, setCountry] = useState(c.country);
+  return (
+    <Modal title="Change country" onClose={onClose}>
+      <form className="adm-form" onSubmit={async e => { e.preventDefault(); if (await act({ action: 'country', country })) onClose(); }}>
+        <p className="hint adm-lead">Their phone numbers, money sign, tax words and TAG CRM prices follow the country. Saved amounts keep their numbers and are not converted.</p>
+        <Field label="Country"><select className="select" value={country} onChange={e => setCountry(e.target.value)}>{Object.entries(COUNTRIES).map(([code, x]) => <option key={code} value={code}>{x.name}</option>)}</select></Field>
+        <Buttons onClose={onClose} busy={busy} yes={`Change to ${COUNTRIES[country].name}`} off={country === c.country} />
       </form>
     </Modal>
   );

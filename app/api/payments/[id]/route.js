@@ -3,6 +3,7 @@ import { route, json, fail } from '@/lib/api';
 import { dealFor, scheduleFor } from '@/lib/after-sale';
 import { isId } from '@/lib/sales';
 import { audit } from '@/lib/audit';
+import { amountText } from '@/lib/countries';
 
 // DELETE: remove a payment entered by mistake. Owners and admins only; it goes in the activity log.
 export const DELETE = route(async ({ user, params }) => {
@@ -12,6 +13,7 @@ export const DELETE = route(async ({ user, params }) => {
   const { deal } = await dealFor(user, p.dealId);
   if (!deal) return fail('Not found.', 404);
   await query('DELETE FROM payments_in WHERE id = $1 AND company_id = $2', [p.id, user.companyId]);
-  audit(user, 'deal.delete', `Payment ${p.receiptNumber} of ₹${p.amount.toLocaleString('en-IN')} on ${deal.title}`, p.id);
+  const amount = amountText(p.amount, user.country);
+  audit(user, 'deal.delete', `Payment ${p.receiptNumber} of ${amount} on ${deal.title}`, p.id);
   return json(await scheduleFor(user, deal.id));
 }, { auth: 'admin', requires: 'active' });

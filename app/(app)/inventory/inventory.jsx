@@ -12,6 +12,9 @@ import { FACINGS, HOLD_HOURS, UNIT_KINDS, UNIT_STATUS, unitName } from '@/lib/re
 import { pinText } from '@/lib/field-kinds';
 import { getPosition } from '../visits/visit-ui';
 import { dateLang } from '@/lib/i18n/languages';
+import { countText, hereCode, isAbroad } from '@/lib/countries';
+
+const abroadHere = () => isAbroad(hereCode());
 
 const STATUS_ORDER = ['available', 'hold', 'booked', 'sold', 'blocked'];
 
@@ -250,7 +253,7 @@ function TowerForm({ project, onClose, onSaved }) {
           <div className="field"><label className="label" htmlFor="tw-price">{t('Price')}</label><input id="tw-price" className="input" inputMode="decimal" value={form.price} onChange={e => set('price', e.target.value)} placeholder={t('e.g. 85 lakh')} /></div>
           <div className="field"><label className="label" htmlFor="tw-facing">{t('Facing')}</label><select id="tw-facing" className="select" value={form.facing} onChange={e => set('facing', e.target.value)}><option value="">{t('Not set')}</option>{FACINGS.map(f => <option key={f} value={f}>{t(f)}</option>)}</select></div>
         </div>
-        <datalist id="unit-kinds">{UNIT_KINDS.map(k => <option key={k} value={k} />)}</datalist>
+        <datalist id="unit-kinds">{UNIT_KINDS.map(k => (abroadHere() ? k.replace('BHK', 'bed') : k)).map(k => <option key={k} value={k} />)}</datalist>
         <p className="hint">{t('You can change any unit afterwards, or select a floor and change it in one go.')}</p>
         <div className="row"><button type="button" className="btn" onClick={onClose} disabled={busy}>{t('Cancel')}</button><button className="btn btn-primary" disabled={busy || total < 1}>{busy ? t('Adding…') : t('Add {total} units', { total: total || '' })}</button></div>
       </form>
@@ -292,7 +295,7 @@ function BulkForm({ ids, units, onClose, onSaved }) {
             </select></div>
           {one && <div className="full field"><label className="label" htmlFor="bu-note">{t('Note')}</label><input id="bu-note" className="input" value={form.note} maxLength={300} onChange={e => set('note', e.target.value)} placeholder={t('e.g. Corner unit, park view')} /></div>}
         </div>
-        <datalist id="unit-kinds-b">{UNIT_KINDS.map(k => <option key={k} value={k} />)}</datalist>
+        <datalist id="unit-kinds-b">{UNIT_KINDS.map(k => (abroadHere() ? k.replace('BHK', 'bed') : k)).map(k => <option key={k} value={k} />)}</datalist>
         <div className="row"><button type="button" className="btn btn-ghost danger-text" onClick={remove}>{t('Delete')}</button><span className="grow" />
           <button type="button" className="btn" onClick={onClose} disabled={busy}>{t('Cancel')}</button><button className="btn btn-primary" disabled={busy}>{busy ? t('Saving…') : t('Save')}</button></div>
       </form>
@@ -334,9 +337,9 @@ function UnitDialog({ unit: first, project, forLead, onClose, onChanged }) {
         <dl className="kv">
           <div><dt>{t('Type')}</dt><dd>{unit.kind || '–'}</dd></div>
           <div><dt>{t('Floor')}</dt><dd>{unit.floor === 0 ? t('Ground') : unit.floor}</dd></div>
-          <div><dt>{t('Carpet area')}</dt><dd>{unit.carpet ? t('{carpet} sq ft', { carpet: unit.carpet.toLocaleString('en-IN') }) : '–'}</dd></div>
+          <div><dt>{t('Carpet area')}</dt><dd>{unit.carpet ? t('{carpet} sq ft', { carpet: countText(unit.carpet) }) : '–'}</dd></div>
           <div><dt>{t('Facing')}</dt><dd>{t(unit.facing) || '–'}</dd></div>
-          <div><dt>{t('Price')}</dt><dd>{unit.price ? money(unit.price) : t('Not set')}{unit.price && unit.carpet ? <small> · {t('₹{round}/sq ft', { round: Math.round(unit.price / unit.carpet).toLocaleString('en-IN') })}</small> : null}</dd></div>
+          <div><dt>{t('Price')}</dt><dd>{unit.price ? money(unit.price) : t('Not set')}{unit.price && unit.carpet ? <small> · {t('₹{round}/sq ft', { round: countText(Math.round(unit.price / unit.carpet)) })}</small> : null}</dd></div>
           {unit.note && <div><dt>{t('Note')}</dt><dd>{unit.note}</dd></div>}
         </dl>
         {unit.status === 'hold' && <p className="notice"><Icon name="clock" /><span className="grow">{t.rich('On hold for {link} by {holdByName}, until {x} ({time}).', { link: <Link href={`/?lead=${unit.holdLeadId}`}>{unit.holdLeadName}</Link>, holdByName: unit.holdByName ?? t('someone'), x: new Date(unit.holdUntil).toLocaleString(dateLang(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), time: relativeTime(unit.holdUntil) })}</span></p>}
@@ -356,7 +359,7 @@ function UnitDialog({ unit: first, project, forLead, onClose, onChanged }) {
         <div className="row unit-actions">
           {admin && <button className="btn btn-ghost" onClick={() => setMode('edit')}><Icon name="edit" />{t('Edit')}</button>}
           <span className="grow" />
-          <button className="btn" onClick={() => setMode('emi')}><Icon name="card" />EMI</button>
+          {!isAbroad(user.country) && <button className="btn" onClick={() => setMode('emi')}><Icon name="card" />EMI</button>}
           {canWork && unit.status === 'hold' && (unit.holdBy === user.id || admin || user.role === 'manager') && <button className="btn" disabled={busy} onClick={release}>{t('Release hold')}</button>}
           {canWork && unit.status === 'available' && <button className="btn" onClick={() => setMode('hold')}><Icon name="clock" />{t('Hold')}</button>}
           {canWork && (unit.status === 'available' || unit.status === 'hold') && <Link className="btn btn-primary" href={`/inventory/book?unit=${unit.id}${bookFor ? `&lead=${bookFor}` : ''}`}>{t('Book')}</Link>}

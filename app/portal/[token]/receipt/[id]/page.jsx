@@ -29,10 +29,10 @@ export default async function PortalReceipt({ params, searchParams }) {
   await logPortal(portal, 'receipt', p.receiptNumber);
   const billing = await billingOf(portal.companyId);
   const deal = { id: portal.dealId, title: portal.title };
-  const { t, lang, dict, other } = await guestLang(portal.companyId, searchParams);
+  const { t, lang, dict, other, country } = await guestLang(portal.companyId, searchParams);
   return (
     <main className="print-page public">
-      <I18nProvider lang={lang} dict={dict}><PrintBar other={other} back={`/portal/${token}`}>{t('Receipt {receiptNumber}', { receiptNumber: p.receiptNumber })}</PrintBar></I18nProvider>
+      <I18nProvider lang={lang} country={country} dict={dict}><PrintBar other={other} back={`/portal/${token}`}>{t('Receipt {receiptNumber}', { receiptNumber: p.receiptNumber })}</PrintBar></I18nProvider>
       <ReceiptSheet t={t} lang={lang} payment={{ ...p, customerName: portal.accountName || portal.leadName || portal.title }} deal={deal} billing={billing}
         logoUrl={billing.hasLogo ? `/portal/${token}/logo` : null} />
     </main>

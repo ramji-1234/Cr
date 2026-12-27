@@ -805,3 +805,6 @@ div.industry { max-width: 340px; grid-column: 1 / -1; width: 100%; }
 @media (forced-colors: active) {
   .card, .btn, .icon-btn, .chip, .input, .select, .textarea, .segmented, .modal, .sidebar, .mobile-bar, .stat, .kpi, .page-head, .soft-card, .soft-go, .soft-back, .soft-switch, .soft-steps, .soft-ring, .ring-knob, .board-col, .deal-card, .tick, .switch { border: 1px solid ButtonBorder !important; }
 }
+/* The public prices page: whose prices are shown. */
+.price-country { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 16px; font-size: 14px; color: var(--muted); }
+.price-country .select { width: auto; min-width: 0; }

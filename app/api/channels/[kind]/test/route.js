@@ -1,9 +1,10 @@
 import { route, json, fail } from '@/lib/api';
 import { isConnected, loadChannel } from '@/lib/channels';
 import { sendEmail } from '@/lib/email';
+import { checkTwilio } from '@/lib/messaging';
 
 // POST: checks a connection without messaging any lead.
-// WhatsApp: asks Meta about the phone number. Email: sends a test email to you. SMS and calling: checks the details are filled in.
+// WhatsApp: asks Meta about the phone number. Email: sends a test email to you. SMS through Twilio: asks Twilio about the account. Other SMS and calling: checks the details are filled in.
 export const POST = route(async ({ user, params }) => {
   const ch = await loadChannel(user.companyId, params.kind);
   if (!isConnected(params.kind, ch)) return fail('Fill in the required details and save first.');
@@ -27,6 +28,10 @@ export const POST = route(async ({ user, params }) => {
       if (!r.ok) return fail(`Resend said: ${d?.message ?? r.status}`);
       return json({ ok: true, message: `Test email sent to ${user.email}.` });
     } catch { return fail('Could not reach Resend.'); }
+  }
+  if (params.kind === 'sms' && ch.settings.provider === 'twilio') {
+    const r = await checkTwilio(ch);
+    return r.error ? fail(r.error) : json({ ok: true, message: 'Connected to Twilio.' });
   }
   return json({ ok: true, message: 'Details are filled in. The first real message or call will confirm the connection.' });
 }, { auth: 'admin', requires: 'active' });

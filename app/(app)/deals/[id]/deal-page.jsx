@@ -6,10 +6,11 @@ import Icon from '../../../components/icons';
 import { Empty, Modal, api, isAdmin, relativeTime, useSession, useToast, useT } from '../../../components/ui';
 import { dealSetupOf, money } from '@/lib/deals';
 import { setupOf } from '@/lib/industries';
-import { DEFAULT_GST, FILE_KINDS, GST_RATES, GST_STATES, INVOICE_STATUS, PAYMENT_MODES, QUOTE_STATUS, computeTotals, inr } from '@/lib/invoicing';
+import { DEFAULT_GST, FILE_KINDS, GST_RATES, GST_STATES, INVOICE_STATUS, QUOTE_STATUS, computeTotals, inr } from '@/lib/invoicing';
 import { DealEditor, DealStatus, dateText, todayISO } from '../../deal-editor';
 import { TicketDialog, TicketForm, TicketRow } from '../../tickets/ticket-ui';
 import PortalDialog from './portal-card';
+import { countryOf, isAbroad } from '@/lib/countries';
 
 export default function DealPage({ id }) {
   const t = useT();
@@ -162,16 +163,18 @@ function Documents({ deal, canWork }) {
 }
 
 // New lines start at the usual GST for the business: 5% for a flat under construction, 18% for most services.
-const blankItem = industry => ({ name: '', hsn: '', qty: 1, unit: '', rate: '', discount: 0, gst: DEFAULT_GST[industry] ?? 18 });
+// Outside India: the usual VAT or GST once the company has saved its tax number, otherwise no tax.
+const blankItem = (industry, country, billing) => ({ name: '', hsn: '', qty: 1, unit: '', rate: '', discount: 0, gst: isAbroad(country) ? (billing.gstin && countryOf(country).usualTax) || 0 : DEFAULT_GST[industry] ?? 18 });
 
 function DocEditor({ deal, doc, billing, onClose, onSaved }) {
   const t = useT();
   const itemHint = setupOf(useSession()).terms.kindHint; // "e.g. 2 & 3 BHK Apartments", "e.g. Monthly plan"…
   const toast = useToast();
-  const { industry } = useSession();
+  const { industry, country } = useSession();
+  const abroad = isAbroad(country), { tax, taxId } = countryOf(country);
   const editing = Boolean(doc.id);
   const [customer, setCustomer] = useState({ name: '', phone: '', email: '', address: '', gstin: '', state: '', ...(doc.customer ?? {}) });
-  const [items, setItems] = useState(doc.items?.length ? doc.items : [{ ...blankItem(industry), name: deal.title, rate: deal.value || '' }]);
+  const [items, setItems] = useState(doc.items?.length ? doc.items : [{ ...blankItem(industry, country, billing), name: deal.title, rate: deal.value || '' }]);
   const [dates, setDates] = useState({ issueDate: doc.issueDate ?? todayISO(), dueDate: doc.dueDate ?? '' });
   const [notes, setNotes] = useState(doc.notes ?? '');
   const [terms, setTerms] = useState(doc.terms ?? billing.terms ?? '');
@@ -181,8 +184,8 @@ function DocEditor({ deal, doc, billing, onClose, onSaved }) {
   const setC = (k, v) => setCustomer(c => ({ ...c, [k]: v }));
   const setI = (i, k, v) => setItems(l => l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const intra = !customer.state || !billing.state || customer.state === billing.state;
-  const totals = useMemo(() => computeTotals(items.map(i => ({ ...i, qty: Number(i.qty) || 0, rate: Number(i.rate) || 0 })), { intra }), [items, intra]);
-  const priceOf = p => { const m = String(p.price ?? '').toLowerCase().replace(/[₹,\s]|rs\.?/g, '').match(/^(\d+(?:\.\d+)?)(cr|crore|l|lac|lakh|k)?/); if (!m) return ''; return Number(m[1]) * ({ cr: 1e7, crore: 1e7, l: 1e5, lac: 1e5, lakh: 1e5, k: 1e3 }[m[2]] ?? 1); };
+  const totals = useMemo(() => computeTotals(items.map(i => ({ ...i, qty: Number(i.qty) || 0, rate: Number(i.rate) || 0 })), { intra, cents: abroad }), [items, intra, abroad]);
+  const priceOf = p => { const m = String(p.price ?? '').toLowerCase().replace(/[₹$£,\s]|rs\.?/g, '').match(/^(\d+(?:\.\d+)?)(cr|crore|l|lac|lakh|k|m)?/); if (!m) return ''; return Number(m[1]) * ({ cr: 1e7, crore: 1e7, l: 1e5, lac: 1e5, lakh: 1e5, k: 1e3, m: 1e6 }[m[2]] ?? 1); };
 
   async function save() {
     setBusy(true);
@@ -200,33 +203,34 @@ function DocEditor({ deal, doc, billing, onClose, onSaved }) {
         <fieldset className="doc-fieldset"><legend>{t('Customer')}</legend>
           <div className="form-grid">
             <div className="field"><label className="label" htmlFor="dc-name">{t('Name')}</label><input id="dc-name" className="input" value={customer.name} onChange={e => setC('name', e.target.value)} /></div>
-            <div className="field"><label className="label" htmlFor="dc-gst">GSTIN <span className="opt">{t('for businesses')}</span></label><input id="dc-gst" className="input" value={customer.gstin} onChange={e => setC('gstin', e.target.value.toUpperCase())} placeholder="27ABCDE1234F1Z5" /></div>
+            <div className="field"><label className="label" htmlFor="dc-gst">{t(taxId)} <span className="opt">{t('for businesses')}</span></label><input id="dc-gst" className="input" value={customer.gstin} onChange={e => setC('gstin', e.target.value.toUpperCase())} placeholder={abroad ? '' : '27ABCDE1234F1Z5'} /></div>
             <div className="field"><label className="label" htmlFor="dc-phone">{t('Phone')}</label><input id="dc-phone" className="input" value={customer.phone} onChange={e => setC('phone', e.target.value)} /></div>
             <div className="field"><label className="label" htmlFor="dc-email">{t('Email')}</label><input id="dc-email" className="input" value={customer.email} onChange={e => setC('email', e.target.value)} /></div>
-            <div className="field"><label className="label" htmlFor="dc-state">{t('State (place of supply)')}</label>
-              <select id="dc-state" className="select" value={customer.state} onChange={e => setC('state', e.target.value)}><option value="">{t('Same as ours')}</option>{GST_STATES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></div>
+            {!abroad && <div className="field"><label className="label" htmlFor="dc-state">{t('State (place of supply)')}</label>
+              <select id="dc-state" className="select" value={customer.state} onChange={e => setC('state', e.target.value)}><option value="">{t('Same as ours')}</option>{GST_STATES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></div>}
             <div className="field"><label className="label" htmlFor="dc-addr">{t('Address')}</label><input id="dc-addr" className="input" value={customer.address} onChange={e => setC('address', e.target.value)} /></div>
           </div>
         </fieldset>
         <fieldset className="doc-fieldset"><legend>{t('Items')}</legend>
-          <div className="items-grid">
-            <div className="items-head"><span>{t('Item')}</span><span>HSN/SAC</span><span>{t('Qty')}</span><span>{t('Rate ₹')}</span><span>{t('Disc %')}</span><span>GST</span><span className="r">{t('Amount')}</span><span /></div>
+          <div className={'items-grid' + (abroad ? ' no-hsn' : '')}>
+            <div className="items-head"><span>{t('Item')}</span>{!abroad && <span>HSN/SAC</span>}<span>{t('Qty')}</span><span>{t('Rate ₹')}</span><span>{t('Disc %')}</span><span>{abroad ? `${t(tax)} %` : 'GST'}</span><span className="r">{t('Amount')}</span><span /></div>
             {items.map((it, i) => (
               <div className="items-row" key={i}>
                 <input className="input" value={it.name} onChange={e => setI(i, 'name', e.target.value)} placeholder={t(itemHint)} aria-label={t('Item')} />
-                <input className="input" value={it.hsn} onChange={e => setI(i, 'hsn', e.target.value)} placeholder="9954" aria-label={t('HSN or SAC')} />
+                {!abroad && <input className="input" value={it.hsn} onChange={e => setI(i, 'hsn', e.target.value)} placeholder="9954" aria-label={t('HSN or SAC')} />}
                 <input className="input" type="number" min="0" step="any" value={it.qty} onChange={e => setI(i, 'qty', e.target.value)} aria-label={t('Quantity')} />
                 <input className="input" type="number" min="0" step="any" value={it.rate} onChange={e => setI(i, 'rate', e.target.value)} aria-label={t('Rate')} />
                 <input className="input" type="number" min="0" max="100" step="any" value={it.discount} onChange={e => setI(i, 'discount', e.target.value)} aria-label={t('Discount %')} />
-                <select className="select" value={it.gst} onChange={e => setI(i, 'gst', Number(e.target.value))} aria-label={t('GST rate')}>{GST_RATES.map(r => <option key={r} value={r}>{r}%</option>)}</select>
+                {abroad ? <input className="input" type="number" min="0" max="50" step="any" value={it.gst} onChange={e => setI(i, 'gst', e.target.value)} aria-label={`${t(tax)} %`} />
+                  : <select className="select" value={it.gst} onChange={e => setI(i, 'gst', Number(e.target.value))} aria-label={t('GST rate')}>{GST_RATES.map(r => <option key={r} value={r}>{r}%</option>)}</select>}
                 <span className="r amount">{inr(totals.lines[i]?.amount)}</span>
                 <button className="icon-btn small" disabled={items.length === 1} onClick={() => setItems(l => l.filter((_, j) => j !== i))} aria-label={t('Remove item')}><Icon name="x" size={14} /></button>
               </div>
             ))}
           </div>
           <div className="row-gap" style={{ marginTop: 10 }}>
-            <button className="btn btn-sm" onClick={() => setItems(l => [...l, blankItem(industry)])}><Icon name="plus" />{t('Add item')}</button>
-            {catalog.length > 0 && <select className="select" style={{ width: 'auto' }} value="" onChange={e => { const p = catalog.find(x => x.id === e.target.value); if (p) setItems(l => [...l, { ...blankItem(industry), name: [p.name, p.kind].filter(Boolean).join(' · '), rate: priceOf(p) }]); }} aria-label={t('Add from catalog')}>
+            <button className="btn btn-sm" onClick={() => setItems(l => [...l, blankItem(industry, country, billing)])}><Icon name="plus" />{t('Add item')}</button>
+            {catalog.length > 0 && <select className="select" style={{ width: 'auto' }} value="" onChange={e => { const p = catalog.find(x => x.id === e.target.value); if (p) setItems(l => [...l, { ...blankItem(industry, country, billing), name: [p.name, p.kind].filter(Boolean).join(' · '), rate: priceOf(p) }]); }} aria-label={t('Add from catalog')}>
               <option value="">{t('Add from catalog…')}</option>{catalog.map(p => <option key={p.id} value={p.id}>{p.name}{p.price ? ` · ${p.price}` : ''}</option>)}
             </select>}
           </div>
@@ -241,10 +245,10 @@ function DocEditor({ deal, doc, billing, onClose, onSaved }) {
           <dl className="doc-totals">
             <div><dt>{t('Before tax')}</dt><dd>{inr(totals.taxable)}</dd></div>
             {totals.discount > 0 && <div><dt>{t('Discount')}</dt><dd>{inr(totals.discount)}</dd></div>}
-            {intra ? <><div><dt>CGST</dt><dd>{inr(totals.cgst)}</dd></div><div><dt>SGST</dt><dd>{inr(totals.sgst)}</dd></div></> : <div><dt>IGST</dt><dd>{inr(totals.igst)}</dd></div>}
+            {abroad ? <div><dt>{t(tax)}</dt><dd>{inr(totals.tax)}</dd></div> : intra ? <><div><dt>CGST</dt><dd>{inr(totals.cgst)}</dd></div><div><dt>SGST</dt><dd>{inr(totals.sgst)}</dd></div></> : <div><dt>IGST</dt><dd>{inr(totals.igst)}</dd></div>}
             {totals.roundOff !== 0 && <div><dt>{t('Round off')}</dt><dd>{inr(totals.roundOff)}</dd></div>}
             <div className="grand"><dt>{t('Total')}</dt><dd>{inr(totals.total)}</dd></div>
-            <small className="hint">{intra ? t('Same state: CGST + SGST.') : t('Different state: IGST.')}</small>
+            {!abroad && <small className="hint">{intra ? t('Same state: CGST + SGST.') : t('Different state: IGST.')}</small>}
           </dl>
         </div>
       </div>
@@ -324,7 +328,8 @@ function Payments({ deal, canWork }) {
 function PaymentForm({ deal, draft, instalments, invoices, onClose, onSaved }) {
   const t = useT();
   const toast = useToast();
-  const [f, setF] = useState({ amount: draft.amount ? String(Math.round(draft.amount * 100) / 100) : '', paidOn: todayISO(), mode: 'UPI', reference: '', note: '', instalmentId: draft.instalmentId ?? '', invoiceId: '' });
+  const { modes } = countryOf(useSession().country);
+  const [f, setF] = useState({ amount: draft.amount ? String(Math.round(draft.amount * 100) / 100) : '', paidOn: todayISO(), mode: modes[0], reference: '', note: '', instalmentId: draft.instalmentId ?? '', invoiceId: '' });
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   async function save(e) {
@@ -338,7 +343,7 @@ function PaymentForm({ deal, draft, instalments, invoices, onClose, onSaved }) {
         <div className="form-grid">
           <div className="field"><label className="label" htmlFor="pf-amt">{t('Amount ₹')}</label><input id="pf-amt" className="input" type="number" min="0" step="any" value={f.amount} onChange={e => set('amount', e.target.value)} autoFocus required /></div>
           <div className="field"><label className="label" htmlFor="pf-date">{t('Received on')}</label><input id="pf-date" className="input" type="date" value={f.paidOn} max={todayISO()} onChange={e => set('paidOn', e.target.value)} required /></div>
-          <div className="field"><label className="label" htmlFor="pf-mode">{t('How')}</label><select id="pf-mode" className="select" value={f.mode} onChange={e => set('mode', e.target.value)}>{PAYMENT_MODES.map(m => <option key={m} value={m}>{t(m)}</option>)}</select></div>
+          <div className="field"><label className="label" htmlFor="pf-mode">{t('How')}</label><select id="pf-mode" className="select" value={f.mode} onChange={e => set('mode', e.target.value)}>{modes.map(m => <option key={m} value={m}>{t(m)}</option>)}</select></div>
           <div className="field"><label className="label" htmlFor="pf-ref">{t('Reference')} <span className="opt">{t('UTR, cheque no.')}</span></label><input id="pf-ref" className="input" value={f.reference} onChange={e => set('reference', e.target.value)} /></div>
           {instalments.length > 0 && <div className="field"><label className="label" htmlFor="pf-inst">{t('Towards instalment')}</label><select id="pf-inst" className="select" value={f.instalmentId} onChange={e => set('instalmentId', e.target.value)}><option value="">{t('None')}</option>{instalments.map(i => <option key={i.id} value={i.id}>{t('{name} ({amount} left)', { name: t.msg(i.name), amount: inr(i.due) })}</option>)}</select></div>}
           {invoices.length > 0 && <div className="field"><label className="label" htmlFor="pf-inv">{t('Against invoice')}</label><select id="pf-inv" className="select" value={f.invoiceId} onChange={e => set('invoiceId', e.target.value)}><option value="">{t('None')}</option>{invoices.map(i => <option key={i.id} value={i.id}>{t('{number} ({amount} left)', { number: i.number, amount: inr(i.totals.total - i.paid) })}</option>)}</select></div>}

@@ -3,6 +3,9 @@
 //   table  - rows and columns (Excel, CSV, tab-separated paste, contacts, Word tables). The user can re-map columns.
 //   lines  - free text (PDFs, photos, notes, WhatsApp). Each phone number becomes a lead, named from nearby text.
 
+import { hereCode, isAbroad } from '@/lib/countries';
+import { fullNumber } from '@/lib/phone';
+
 const importUrl = new Function('url', 'return import(url)'); // keeps the bundler away from /public files
 
 // Digits with single separators between groups (a double space ends the number).
@@ -20,6 +23,7 @@ export function cleanNumber(raw, minDigits = 7) {
   if (DATE_RE.test(value)) return null;
   const digits = value.replace(/\D/g, '');
   if (digits.length < minDigits || digits.length > 15) return null;
+  if (isAbroad(hereCode())) return fullNumber(value, hereCode());
   if (value.startsWith('+')) return '+' + digits;
   // Spreadsheets drop the "+": 91XXXXXXXXXX (India) and 1XXXXXXXXXX (US/Canada) get it back so tap-to-call works.
   if ((digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) || (digits.length === 11 && digits.startsWith('1'))) return '+' + digits;

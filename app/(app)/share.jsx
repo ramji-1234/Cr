@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { setupOf } from '@/lib/industries';
 import Icon from '../components/icons';
 import { Avatar, Modal, api, useSession, useToast, useT } from '../components/ui';
+import { intlNumber } from '@/lib/phone';
 
 // WhatsApp sharing of a property: a greeting message with the highlights and a link to the
 // property page (brochure, photos, location). Each share is tied to the lead it went to.
@@ -13,16 +14,14 @@ export const MAX_TOGETHER = 20;
 export function waLink(phone, message) {
   const text = encodeURIComponent(message);
   if (!phone) return `https://wa.me/?text=${text}`;
-  let digits = String(phone).replace(/\D/g, '');
-  if (digits.length === 10) digits = '91' + digits; // bare 10-digit numbers are treated as Indian mobiles
-  if (digits.length === 11 && digits.startsWith('0')) digits = '91' + digits.slice(1);
-  return `https://wa.me/${digits}?text=${text}`;
+  return `https://wa.me/${intlNumber(phone)}?text=${text}`;
 }
 
 // "+919876543210" → "+91 98765 43210"
 export function prettyPhone(phone) {
   const d = String(phone ?? '').replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) return `+91 ${d.slice(2, 7)} ${d.slice(7)}`;
+  if (d.length === 11 && d.startsWith('1') && String(phone).startsWith('+')) return `+1 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
   if (d.length === 10) return `${d.slice(0, 5)} ${d.slice(5)}`;
   return String(phone ?? '').trim();
 }

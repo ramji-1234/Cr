@@ -6,7 +6,7 @@ import { CHANNEL_KINDS, channelView, loadChannel, saveChannel } from '@/lib/chan
 // Leaving a secret blank keeps the saved one.
 export const PUT = route(async ({ request, user, params }) => {
   if (!CHANNEL_KINDS.includes(params.kind)) return fail('Not found.', 404);
-  const r = await saveChannel(user.companyId, params.kind, await readBody(request) ?? {});
+  const r = await saveChannel(user.companyId, params.kind, await readBody(request) ?? {}, user.country);
   if (r.error) return fail(r.error);
-  return json({ view: channelView(params.kind, await loadChannel(user.companyId, params.kind), siteUrl(request)) });
+  return json({ view: channelView(params.kind, await loadChannel(user.companyId, params.kind), siteUrl(request), user.country) });
 }, { auth: 'admin', requires: 'active' });

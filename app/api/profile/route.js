@@ -9,7 +9,7 @@ export const PATCH = route(async ({ request, user }) => {
   const body = await readBody(request);
   let phone = user.phone ?? null;
   if (body?.phone !== undefined) {
-    phone = body.phone ? cleanPhone(body.phone) : null;
+    phone = body.phone ? cleanPhone(body.phone, user.country) : null;
     if (body.phone && !phone) return fail('That phone number is not valid.');
   }
   let name = user.name;

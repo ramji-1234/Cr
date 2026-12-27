@@ -6,7 +6,12 @@ import { googleReady } from '@/lib/google';
 import { autopayOn } from '@/lib/cashfree';
 import { INDUSTRIES } from '@/lib/industries';
 import { PLAN_NAMES } from '@/lib/plans';
+import { COUNTRIES, isCountry } from '@/lib/countries';
 import AuthSwitch from './auth-switch';
+
+// Where they are from: the first question on sign-up. It decides their phone numbers, money and prices (lib/countries.js).
+// The form chooses the country of the person's own time zone at first.
+export const countryField = t => ({ name: 'country', label: t('Your country'), options: Object.entries(COUNTRIES).map(([value, c]) => ({ value, label: t(c.name) })), why: t('Phone numbers, money and prices follow your country.') });
 
 // Why "Continue with Google" sent them back here.
 const GOOGLE = {
@@ -18,6 +23,7 @@ const GOOGLE = {
 
 // /login and /signup: both forms come along, so switching between them is instant. start: 'login' or 'signup'.
 // The marketing website links to /signup?industry=real_estate&lang=hi, so the business type and language are already chosen.
+// &country=US does the same for the country.
 // ?to=admin: go on to the admin panel after signing in.
 export async function authPages(start, asked) {
   const after = asked?.to === 'admin' ? '/admin' : '/';
@@ -42,7 +48,10 @@ export async function authPages(start, asked) {
       subtitle: t(autopayOn() ? '5 days free. Set up auto-pay and pay nothing today. Cancel anytime, and we’ll remind you before the trial ends.' : '5 days free, all {plan} features. No card needed.', { plan: PLAN_NAMES.team }),
       after: autopayOn() ? '/billing' : '/', endpoint: '/api/auth/signup', submit: t('Create my account'), success: t('Your account is ready'),
       hidden: { language: lang }, google: google(industry ? `&industry=${industry}` : ''),
+      // Auto-pay works only with Indian banks, so elsewhere the free trial begins straight away.
+      abroad: { after: '/', subtitle: t('5 days free, all {plan} features. No card needed.', { plan: PLAN_NAMES.team }), company: t('e.g. Bright Smile Dental') },
       fields: [
+        countryField(t),
         { name: 'company', label: t('Company name'), autoComplete: 'organization', placeholder: t('e.g. Sharma Dental Clinic') },
         { name: 'industry', label: t('What do you sell?'), value: industry, options: Object.entries(INDUSTRIES).map(([value, x]) => ({ value, label: `${t(x.label)} · ${t(x.blurb)}` })), why: t('One plan is for one type of business. A second business needs its own account and plan.') },
         { name: 'name', label: t('Your name'), autoComplete: 'name' },
@@ -53,5 +62,5 @@ export async function authPages(start, asked) {
       footer: <>{t('Already have an account?')} <a href="/login">{t('Sign in')}</a></>,
     },
   };
-  return <AuthSwitch start={start} pages={pages} lang={lang} dict={dictFor(lang)} />;
+  return <AuthSwitch start={start} pages={pages} from={isCountry(asked?.country) ? asked.country : null} lang={lang} dict={dictFor(lang)} />;
 }

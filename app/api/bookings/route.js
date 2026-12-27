@@ -21,7 +21,7 @@ export const POST = route(async ({ request, user }) => {
   }
   let partner = null;
   if (body.partnerId) { partner = await findPartner(user, body.partnerId); if (!partner) return fail('That channel partner was not found.'); }
-  const r = readBooking(body);
+  const r = readBooking(body, user.country);
   if (r.error) return fail(r.error);
   const out = await createBooking(user, { unit, lead, deal, partner, values: r.values });
   if (out.error) return fail(out.error, out.status ?? 400);

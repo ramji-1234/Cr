@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Icon from '../../components/icons';
 import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, useSession, useToast, useT } from '../../components/ui';
-import { SOURCES, TagChip, showSource, sourceText } from '../lead-tags';
+import { sourcesHere, TagChip, showSource, sourceText } from '../lead-tags';
 import { Duplicates, MergeDialog } from './merge';
 import { setupOf } from '@/lib/industries';
 import { dateLang } from '@/lib/i18n/languages';
+import { intlNumber } from '@/lib/phone';
 
 const PAGE = 100;
 const CALLBACK = [
@@ -26,13 +27,6 @@ const CHANCE = [
   { id: 'none', label: 'Chance not set' },
 ];
 const chanceBand = v => (v == null ? 'none' : v >= 70 ? 'high' : v >= 40 ? 'mid' : 'low');
-
-function waNumber(phone) {
-  let d = String(phone).replace(/\D/g, '');
-  if (d.length === 10) d = '91' + d;
-  if (d.length === 11 && d.startsWith('0')) d = '91' + d.slice(1);
-  return d;
-}
 
 // Saves a file the server sends back (used for "export selected").
 async function download(path, body) {
@@ -83,7 +77,7 @@ export default function Leads() {
   const filtered = useMemo(() => {
     if (!leads) return [];
     const text = q.trim().toLowerCase();
-    const digits = text.replace(/\D/g, '');
+    const digits = text.replace(/\D/g, '').replace(/^0+/, '');
     const now = Date.now();
     const dayEnd = new Date(); dayEnd.setHours(23, 59, 59, 999);
     return leads.filter(l => {
@@ -221,7 +215,7 @@ export default function Leads() {
                   <tr key={l.id} className={picked.has(l.id) ? 'on' : ''}>
                     <td className="check"><input type="checkbox" checked={picked.has(l.id)} onChange={() => toggle(l.id)} aria-label={t('Select {name}', { name: l.name })} /></td>
                     <td><Link className="lead-cell" href={`/?lead=${l.id}`}><Avatar name={l.name} size="sm" /><span><strong>{l.name}</strong>{l.email && <small>{l.email}</small>}</span></Link></td>
-                    <td className="num nowrap">{l.phone}{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag" title={l.dnd ? t('On DND') : t('Asked not to be contacted')}>{l.dnd ? 'DND' : 'STOP'}</span>}</td>
+                    <td className="num nowrap">{l.phone}{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag" title={l.dnd ? t('On DND') : t('Asked not to be contacted')}>{l.dnd ? t('DND') : 'STOP'}</span>}</td>
                     <td><StatusPill status={l.status} /></td>
                     <td>{l.chance != null ? <ChancePill value={l.chance} /> : <span className="hint">—</span>}</td>
                     <td className="hide-sm">{sourceText(t, l.source) || <span className="hint">—</span>}</td>
@@ -249,7 +243,7 @@ export default function Leads() {
         button={t('Add tag')} onClose={() => setDialog(null)} onSave={v => bulk('addTag', v, t('Tag “{v}” added', { v }))} />}
       {dialog?.kind === 'removeTag' && <PickDialog title={t('Remove a tag from {size} leads', { size: picked.size })} options={[...new Set(pickedLeads.flatMap(l => l.tags ?? []))]}
         empty={t('None of the selected leads have tags.')} button={t('Remove tag')} onClose={() => setDialog(null)} onSave={v => bulk('removeTag', v, t('Tag “{v}” removed', { v }))} />}
-      {dialog?.kind === 'source' && <TextDialog title={t('Set the source of {size} leads', { size: picked.size })} label={t('Source')} list={[...new Set([...SOURCES, ...sources])]} placeholder={t('e.g. Facebook ad')}
+      {dialog?.kind === 'source' && <TextDialog title={t('Set the source of {size} leads', { size: picked.size })} label={t('Source')} list={[...new Set([...sourcesHere(), ...sources])]} placeholder={t('e.g. Facebook ad')}
         max={60} allowEmpty button={t('Save source')} onClose={() => setDialog(null)} onSave={v => bulk('source', v, v ? t('Source set to {v}', { v }) : t('Source cleared'))} />}
       {dialog?.kind === 'assign' && <PickDialog title={t('Assign {size} leads to', { size: picked.size })} options={team.map(m => ({ value: m.id, label: m.name }))} extra={{ value: null, label: t('Nobody (unassigned)') }}
         button={t('Assign')} onClose={() => setDialog(null)} onSave={(v, label) => bulk('assign', v, t('Assigned to {label}', { label }))} />}
@@ -344,7 +338,7 @@ function WhatsAppQueue({ leads, user, onClose }) {
     const i = index + 1;
     if (i >= leads.length) { setIndex(leads.length); return; }
     setIndex(i);
-    window.open(`https://wa.me/${waNumber(leads[i].phone)}?text=${encodeURIComponent(message(leads[i]))}`, '_blank', 'noopener');
+    window.open(`https://wa.me/${intlNumber(leads[i].phone)}?text=${encodeURIComponent(message(leads[i]))}`, '_blank', 'noopener');
   }
   return (
     <Modal title={t(leads.length === 1 ? 'WhatsApp {n} lead' : 'WhatsApp {n} leads', { n: leads.length })} onClose={onClose} wide>
@@ -361,7 +355,7 @@ function WhatsAppQueue({ leads, user, onClose }) {
           <p>{t.rich('{b} WhatsApp opened for {name} ({phone}). Send it there, then come back.', { b: <b>{t('{n} of {n2}:', { n: index + 1, n2: leads.length })}</b>, name: <b>{current.name}</b>, phone: current.phone })}</p>
           <div className="row">
             <button className="btn" onClick={onClose}>{t('Stop here')}</button>
-            <button className="btn" onClick={() => window.open(`https://wa.me/${waNumber(current.phone)}?text=${encodeURIComponent(message(current))}`, '_blank', 'noopener')}>{t('Open again')}</button>
+            <button className="btn" onClick={() => window.open(`https://wa.me/${intlNumber(current.phone)}?text=${encodeURIComponent(message(current))}`, '_blank', 'noopener')}>{t('Open again')}</button>
             <button className="btn btn-wa" onClick={next}><Icon name="arrow" />{index + 1 < leads.length ? t('Next: {name}', { name: leads[index + 1].name.split(' ')[0] }) : t('Finish')}</button>
           </div>
         </>

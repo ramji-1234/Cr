@@ -6,6 +6,7 @@ import { setupOf } from '@/lib/industries';
 import Icon from '../../components/icons';
 import { guestLang } from '@/lib/i18n/server';
 import GuestLang from '@/app/components/guest-lang';
+import { intlNumber } from '@/lib/phone';
 
 // The page a buyer sees when they open a property link from WhatsApp.
 export const dynamic = 'force-dynamic';
@@ -32,18 +33,12 @@ export async function generateMetadata({ params, searchParams }) {
   };
 }
 
-const waNumber = phone => {
-  let d = String(phone).replace(/\D/g, '');
-  if (d.length === 10) d = '91' + d;
-  return d;
-};
-
 export default async function PropertyPage({ params, searchParams }) {
   const { token } = await params;
   const found = await propertyForToken(token);
   if (!found) notFound();
   const { property: p, share } = found;
-  const { t, other } = await guestLang(share.companyId, searchParams);
+  const { t, other, country } = await guestLang(share.companyId, searchParams);
 
   const viewer = await currentUser().catch(() => null);
   if (viewer?.companyId !== share.companyId) await countOpen(share.shareId, (await headers()).get('user-agent'));
@@ -61,7 +56,7 @@ export default async function PropertyPage({ params, searchParams }) {
           <div className="pp-brand">{share.companyName}</div>
           <h1>{p.name}</h1>
           <p>{t('This listing is no longer available. {agent} can tell you about similar {items}.', { agent, items: t(setupOf({ industry: share.industry }).terms.items) })}</p>
-          {share.agentPhone && <a className="pp-btn wa" href={`https://wa.me/${waNumber(share.agentPhone)}`}><Icon name="whatsapp" />{t('Message {agent}', { agent: agent.split(' ')[0] })}</a>}
+          {share.agentPhone && <a className="pp-btn wa" href={`https://wa.me/${intlNumber(share.agentPhone, country)}`}><Icon name="whatsapp" />{t('Message {agent}', { agent: agent.split(' ')[0] })}</a>}
         </div>
       </main>
     );
@@ -148,7 +143,7 @@ export default async function PropertyPage({ params, searchParams }) {
       {share.agentPhone && (
         <nav className="pp-bar" aria-label={t('Contact')}>
           <a className="pp-btn ghost" href={`tel:${share.agentPhone}`}><Icon name="phone" />{t('Call')}</a>
-          <a className="pp-btn wa" href={`https://wa.me/${waNumber(share.agentPhone)}?text=${encodeURIComponent(hello)}`}><Icon name="whatsapp" />WhatsApp {agent.split(' ')[0]}</a>
+          <a className="pp-btn wa" href={`https://wa.me/${intlNumber(share.agentPhone, country)}?text=${encodeURIComponent(hello)}`}><Icon name="whatsapp" />WhatsApp {agent.split(' ')[0]}</a>
         </nav>
       )}
     </main>

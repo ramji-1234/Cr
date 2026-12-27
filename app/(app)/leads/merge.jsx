@@ -13,7 +13,7 @@ const bestKeeper = list => [...list].sort((a, b) => (b.calls || 0) - (a.calls ||
 
 // Groups of leads that look like the same person: same email, or the same full name.
 // (The same number can't be saved twice, so numbers are already unique.)
-export function findDuplicates(leads) {
+export function findDuplicates(leads, t) {
   const groups = [];
   const used = new Set();
   const byEmail = new Map(), byName = new Map();
@@ -87,7 +87,7 @@ export function Duplicates({ leads, canWork, onClose, onMerged }) {
   const t = useT();
   const toast = useToast();
   const [ignored, setIgnored] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(IGNORED) || '[]')); } catch { return new Set(); } });
-  const groups = useMemo(() => findDuplicates(leads).filter(g => !ignored.has(groupKey(g.leads.map(l => l.id)))), [leads, ignored]);
+  const groups = useMemo(() => findDuplicates(leads, t).filter(g => !ignored.has(groupKey(g.leads.map(l => l.id)))), [leads, ignored, t]);
   const [keeps, setKeeps] = useState({});
   const [busy, setBusy] = useState('');
 

@@ -20,6 +20,7 @@ import { CallBar, DialFromPhone, PhoneLinkGuide, clock, forgetPendingCall, minut
 import { useInstall } from '../components/pwa';
 import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, startOfToday, useSession, useToast, useT } from '../components/ui';
 import { dateLang } from '@/lib/i18n/languages';
+import { intlNumber } from '@/lib/phone';
 
 const OLD_PILOT_KEY = 'tag.crm.pilot.1';
 const SAMPLE_PHONES = new Set(['+12025550100', '+12025550101', '+12025550102']);
@@ -61,10 +62,7 @@ const drafts = {
 };
 
 function whatsappLink(phone) {
-  let digits = phone.replace(/\D/g, '');
-  if (digits.length === 10) digits = '91' + digits; // bare 10-digit numbers are treated as Indian mobiles
-  if (digits.length === 11 && digits.startsWith('0')) digits = '91' + digits.slice(1);
-  return `https://wa.me/${digits}`;
+  return `https://wa.me/${intlNumber(phone)}`;
 }
 
 export default function Calling({ view }) {
@@ -121,7 +119,7 @@ export default function Calling({ view }) {
   const visible = useMemo(() => {
     if (!leads) return [];
     const q = search.trim().toLowerCase();
-    const digits = q.replace(/\D/g, '');
+    const digits = q.replace(/\D/g, '').replace(/^0+/, '');
     const list = leads.filter(l =>
       (filter === 'all' || l.status === filter) &&
       (!q || l.name.toLowerCase().includes(q) || (digits && l.phone.replace(/\D/g, '').includes(digits))
@@ -241,7 +239,7 @@ export default function Calling({ view }) {
               {visible.map(l => (
                 <button key={l.id} className={'lead-row' + (l.id === selectedId ? ' on' : '')} onClick={() => setSelectedId(l.id)}>
                   <Avatar name={l.name} />
-                  <span className="txt"><strong>{l.name}</strong><small>{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag first" title={l.dnd ? t('On DND') : t('Asked not to be contacted')}>{l.dnd ? 'DND' : 'STOP'}</span>}{l.phone}{admin && effectiveScope === 'all' ? ' · ' + (l.assignedName || t('Unassigned')) : ''}</small>
+                  <span className="txt"><strong>{l.name}</strong><small>{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag first" title={l.dnd ? t('On DND') : t('Asked not to be contacted')}>{l.dnd ? t('DND') : 'STOP'}</span>}{l.phone}{admin && effectiveScope === 'all' ? ' · ' + (l.assignedName || t('Unassigned')) : ''}</small>
                     {l.tags?.length > 0 && <span className="row-tags">{l.tags.slice(0, 2).map(t => <TagChip key={t} tag={t} />)}{l.tags.length > 2 && <em>+{l.tags.length - 2}</em>}</span>}</span>
                   <span className="right">
                     <span className="right-top">{l.ai && <Score value={l.ai.score} title={t.msg(l.ai.reason)} />}<StatusPill status={l.status} /></span>

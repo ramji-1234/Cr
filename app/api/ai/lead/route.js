@@ -5,11 +5,12 @@ import { setupOf, stageNames } from '@/lib/industries';
 import { aiConfigured, aiName, askAI, ruleBrief, ruleMessage, ruleTidy, scoreLead } from '@/lib/ai';
 import { serverT } from '@/lib/i18n/server';
 import { replyLanguageRule } from '@/lib/i18n/languages';
+import { countryOf, inCountry, isAbroad } from '@/lib/countries';
 
-const system = setup => `You are Ask TAG, the AI co-pilot inside TAG CRM, a calling CRM used by sales teams in India.
+const system = (setup, country) => `You are Ask TAG, the AI co-pilot inside TAG CRM, a calling CRM used by sales teams${inCountry(country)}.
 This company works in ${setup.label.toLowerCase()}. Callers phone ${setup.terms.person}s about their enquiries; the main next step is a ${setup.terms.meeting}.
 Be practical, short and specific to this lead. Use simple words a caller can read in seconds.
-Never invent facts about the lead or the offering that are not in the data. Prices are in Indian rupees.`;
+Never invent facts about the lead or the offering that are not in the data. Prices are in ${countryOf(country).currency}.`;
 
 const schemas = stages => ({
   brief: {
@@ -66,7 +67,7 @@ export const POST = route(async ({ request, user }) => {
   const result = await askAI({
     personal: true,
     // The brief and tidied notes come in the caller's language; the WhatsApp draft stays in English (it goes to the customer).
-    system: system(setup) + (action === 'message' ? '' : replyLanguageRule(user.language).replace('\n- ', '\n')), schema: SCHEMAS[action], maxTokens: 1500,
+    system: system(setup, user.country) + (action === 'message' ? '' : replyLanguageRule(user.language).replace('\n- ', '\n')), schema: SCHEMAS[action], maxTokens: 1500,
     messages: [{ role: 'user', content: `Lead data:\n${JSON.stringify(context, null, 1)}\n\n${ask}` }],
   });
   if (result) {
@@ -78,9 +79,9 @@ export const POST = route(async ({ request, user }) => {
     return json({ ...result, by: aiName() });
   }
 
-  const fallback = action === 'brief' ? ruleBrief(lead, calls, setup, serverT(user.language))
+  const fallback = action === 'brief' ? ruleBrief(lead, calls, setup, serverT(user.language, user.country))
     : action === 'message' ? { message: ruleMessage(lead, user.companyName, setup) }
-      : ruleTidy(notes, lead, Number.isFinite(body.tzOffset) ? Math.max(-840, Math.min(840, body.tzOffset)) : -330, setup, serverT(user.language));
+      : ruleTidy(notes, lead, Number.isFinite(body.tzOffset) ? Math.max(-840, Math.min(840, body.tzOffset)) : -330, setup, serverT(user.language, user.country), isAbroad(user.country));
   const counts = { calls: calls.length, lastCallAt: calls[0]?.createdAt };
   return json({ ...fallback, ...(action === 'brief' ? { score: scoreLead({ ...lead, ...counts }, Date.now(), setup) } : {}), by: aiConfigured() ? 'rules-fallback' : 'rules' });
 }, { requires: 'active' });

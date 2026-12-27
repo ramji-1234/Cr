@@ -14,6 +14,7 @@ import { CHAT_BOT } from '@/lib/features';
 import BlueBall from './blue-ball';
 import { SignOutProvider, useSignOut } from './sign-out';
 import { TwoFactorGate } from '../(app)/settings/security';
+import { isAbroad } from '@/lib/countries';
 
 export default function Shell({ user, lang = 'en', dict, notice, children }) {
   const t = useMemo(() => makeT(dict), [dict]);
@@ -68,12 +69,12 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
     { href: '/inventory', label: t('Inventory'), icon: 'building', on: path.startsWith('/inventory') },
     { href: '/visits', label: t('Site visits'), icon: 'calendar', on: path === '/visits' },
     leadsOthers(user) && { href: '/partners', label: t('Channel partners'), icon: 'briefcase', on: path === '/partners' },
-    { href: '/emi', label: t('EMI calculator'), icon: 'card', on: path === '/emi' },
+    !isAbroad(user.country) && { href: '/emi', label: t('EMI calculator'), icon: 'card', on: path === '/emi' },
   ].filter(Boolean) : [
     // Every business gets the meetings calendar (appointments, demos, test drives…) and the EMI calculator.
     { href: '/visits', label: t(terms.Meetings), icon: 'calendar', on: path === '/visits' },
-    { href: '/emi', label: t('EMI calculator'), icon: 'card', on: path === '/emi' },
-  ];
+    !isAbroad(user.country) && { href: '/emi', label: t('EMI calculator'), icon: 'card', on: path === '/emi' },
+  ].filter(Boolean);
   const messaging = [
     { href: '/templates', label: t('Templates'), icon: 'mail', on: path === '/templates' },
     admin && { href: '/automations', label: t('Automations'), icon: 'bolt', on: path === '/automations' },
@@ -109,7 +110,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
   const trialPercent = access.plan === 'trial' ? Math.max(4, Math.min(100, (access.daysLeft / TRIAL_DAYS) * 100)) : 100;
 
   return (
-    <I18nProvider lang={lang} dict={dict}>
+    <I18nProvider lang={lang} country={user.country} dict={dict}>
     <SessionProvider value={user}>
       <ToastProvider>
       <SignOutProvider name={user.name}>

@@ -21,6 +21,7 @@ import GreetingClips from './greetings';
 import { useSignOut } from '../../components/sign-out';
 import { CHAT_BOT } from '@/lib/features';
 import { setupOf } from '@/lib/industries';
+import { COUNTRIES, countryOf, isAbroad } from '@/lib/countries';
 
 const MORNING_KEY = 'tag.crm.morning';
 
@@ -130,7 +131,7 @@ function Profile({ user }) {
           </div>
           <span className="hint">{t('To change your login email, ask your account owner.')}</span></div>
         <div className="field"><label className="label" htmlFor="s-phone">{t('Mobile number')}</label>
-          <input id="s-phone" className="input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98765 43210" inputMode="tel" autoComplete="tel" />
+          <input id="s-phone" className="input" value={phone} onChange={e => setPhone(e.target.value)} placeholder={isAbroad(user.country) ? countryOf(user.country).phone : '+91 98765 43210'} inputMode="tel" autoComplete="tel" />
           <span className="hint">{t('Customers can call or WhatsApp you on this number from what you share.')}</span></div>
         <div><button className="btn btn-primary" disabled={busy || !changed}>{t(busy ? 'Saving…' : 'Save profile')}</button></div>
       </form>
@@ -219,18 +220,21 @@ function Company({ user }) {
   const toast = useToast();
   const [name, setName] = useState(user.companyName);
   const [zone, setZone] = useState(user.timeZone || 'Asia/Kolkata');
+  const [country, setCountry] = useState(user.country);
   const [busy, setBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const input = useRef();
   // The first list is the same on the server and in the browser. The browser then adds its own names: Safari spells some places
   // differently from the server (Asmara, Asmera).
-  const [zones, setZones] = useState([...new Set(['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York', 'UTC', zone])]);
+  const [zones, setZones] = useState([...new Set(['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York', 'Australia/Sydney', 'UTC', zone])]);
   useEffect(() => { try { setZones(z => [...new Set([...z, ...Intl.supportedValuesOf('timeZone')])]); } catch { /* an old browser: the short list stays */ } }, []);
-  const changed = name.trim() !== user.companyName || zone !== user.timeZone;
+  const moving = country !== user.country, changed = name.trim() !== user.companyName || zone !== user.timeZone || moving;
 
   async function save(e) {
     e.preventDefault(); setBusy(true);
-    try { await api('/api/company', { method: 'PATCH', body: { name, timeZone: zone } }); toast(t('Company details saved')); router.refresh(); }
+    try { await api('/api/company', { method: 'PATCH', body: { name, ...(moving ? { country } : { timeZone: zone }) } });
+      toast(t('Company details saved'));
+      if (moving) window.location.reload(); else router.refresh(); }
     catch (err) { toast(err.message, true); }
     setBusy(false);
   }
@@ -272,8 +276,13 @@ function Company({ user }) {
       <form method="post" className="stack" onSubmit={save}>
         <div className="field"><label className="label" htmlFor="c-name">{t('Company name')}</label>
           <input id="c-name" className="input" value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></div>
+        <div className="field"><label className="label" htmlFor="c-country">{t('Country')}</label>
+          <select id="c-country" className="select" value={country} disabled={user.industryLocked} onChange={e => setCountry(e.target.value)}>
+            {Object.entries(COUNTRIES).map(([code, c]) => <option key={code} value={code}>{t(c.name)}</option>)}
+          </select>
+          <span className="hint">{t(user.industryLocked ? 'Your plan is for this country. To change it, write to us.' : moving ? 'Phone numbers without a country code will be read as numbers from the new country. Amounts keep their numbers and get the new money sign. The time zone changes too.' : 'Decides how phone numbers, money and tax are shown, and your TAG CRM prices.')}</span></div>
         <div className="field"><label className="label" htmlFor="c-zone">{t('Time zone')}</label>
-          <select id="c-zone" className="select" value={zone} onChange={e => setZone(e.target.value)}>
+          <select id="c-zone" className="select" value={zone} disabled={moving} onChange={e => setZone(e.target.value)}>
             {zones.map(z => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
           </select>
           <span className="hint">{t('Used for dates in exports and for Ask TAG’s “today”.')}</span></div>

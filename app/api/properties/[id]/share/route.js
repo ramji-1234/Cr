@@ -16,7 +16,7 @@ export const POST = route(async ({ request, user, params }) => {
     lead = await findLead(user, body.leadId);
     if (!lead) return fail('Lead not found.', 404);
   }
-  const phone = lead?.phone ?? (body?.phone ? cleanPhone(body.phone) : null);
+  const phone = lead?.phone ?? (body?.phone ? cleanPhone(body.phone, user.country) : null);
   if (body?.phone && !lead && !phone) return fail('That phone number is not valid.');
 
   // Reuse an unsent link for the same lead and property, so retyping doesn't pile up rows.

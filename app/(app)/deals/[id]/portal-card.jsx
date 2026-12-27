@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from '../../../components/icons';
 import { Modal, api, relativeTime, useToast, useT } from '../../../components/ui';
+import { intlNumber } from '@/lib/phone';
 
 const ACTIONS = { open: 'Opened the page', file: 'Opened a document', receipt: 'Opened a receipt', booking: 'Opened the booking form', request: 'Asked for help', code_sent: 'Asked for a code', code_ok: 'Entered the code' };
-const waNumber = phone => { let d = String(phone).replace(/\D/g, ''); if (d.length === 10) d = '91' + d; return d; };
 
 // The customer's private page for this deal: make the link, share it, ask for a code, switch it off, see visits.
 export default function PortalDialog({ deal, canWork, onClose }) {
@@ -24,7 +24,7 @@ export default function PortalDialog({ deal, canWork, onClose }) {
   }
   const first = (deal.leadName ?? deal.accountName ?? '').split(' ')[0];
   const message = portal ? `Hi${first ? ' ' + first : ''}, here is your private page for ${deal.title}: payment schedule, receipts, documents and support in one place.\n${portal.url}` : '';
-  const phone = deal.leadPhone && !/[•*x]/i.test(deal.leadPhone) ? waNumber(deal.leadPhone) : '';
+  const phone = deal.leadPhone && !/[•*x]/i.test(deal.leadPhone) ? intlNumber(deal.leadPhone) : '';
 
   return (
     <Modal title={t('Customer page')} onClose={busy ? undefined : onClose} wide>
