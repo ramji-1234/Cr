@@ -129,6 +129,8 @@ p { margin: 0; }
 .notice { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--radius); border: 1px solid #90c2fc; background: linear-gradient(90deg, #e9f3fe, #f6faff); color: #03356e; }
 .notice svg { width: 20px; height: 20px; flex: none; color: var(--amber); }
 .notice .grow { flex: 1; }
+/* On a phone, buttons that don't fit beside the words go below them. */
+@media (max-width: 480px) { .notice { flex-wrap: wrap; } .notice .grow { min-width: min(200px, 60%); } .notice .btn { min-width: min-content; } }
 .notice.danger { border-color: #c8d9fb; background: linear-gradient(90deg, #f1f5fe, #fafcff); color: #123a8a; }
 .notice.danger svg { color: var(--rose); }
 .notice.info { border-color: var(--brand-100); background: linear-gradient(90deg, var(--brand-50), #f9fbfd); color: #033670; }
@@ -1547,6 +1549,7 @@ button.day-row:hover { background: var(--brand-50); }
 .print-page { min-height: 100vh; background: #e9edf3; padding: 0 12px 40px; }
 .print-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; max-width: 210mm; margin: 0 auto 16px; padding: 12px 0; background: #e9edf3; font-size: 13.5px; color: var(--ink-2); }
 .print-bar .grow { flex: 1; min-width: 0; }
+@media (max-width: 600px) { .print-bar { flex-wrap: wrap; } .print-bar .grow { min-width: 100px; } }
 .decide, .decide-done { max-width: 210mm; margin: 0 auto 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--brand-100); font-weight: 600; }
 .decide span { flex: 1; }
 @media (max-width: 560px) { .decide span { flex-basis: 100%; } .decide .btn { flex: 1; } }
@@ -2713,7 +2716,8 @@ h1 em { color: #2056c4; background: none; -webkit-text-fill-color: currentColor;
 .link-list small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .link-line { display: flex; gap: 8px; margin-top: 6px; }
 .link-line .input { flex: 1; min-width: 0; font-size: 14px; }
-@media (max-width: 480px) { .head-actions .btn { padding-inline: 12px; white-space: nowrap; } }
+/* min-content: longer words in other languages move to the next line instead of being cut. */
+@media (max-width: 480px) { .head-actions .btn { padding-inline: 12px; white-space: nowrap; min-width: min-content; } }
 
 /* Continue with Google */
 .google-btn, .google-btn:hover { background: #fff; color: #1f1f1f; border: 1px solid #747775; box-shadow: none; gap: 10px; }

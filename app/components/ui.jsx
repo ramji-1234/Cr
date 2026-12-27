@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { makeT } from '@/lib/i18n/translate';
-import { dateLang, langInfo, setDateLanguage } from '@/lib/i18n/languages';
+import { agoText, langInfo, setDateLanguage } from '@/lib/i18n/languages';
 import { setVoiceLanguage } from './voice';
 import { setMoneyWords } from '@/lib/deals';
 import { countryOf, setHere } from '@/lib/countries';
@@ -142,8 +142,7 @@ export const rupees = n => '₹' + Number(n).toLocaleString('en-IN');
 export function relativeTime(iso) {
   const diff = new Date(iso) - Date.now();
   const abs = Math.abs(diff);
-  const fmt = new Intl.RelativeTimeFormat(dateLang(), { numeric: 'auto' });
-  if (abs < 36e5) return fmt.format(Math.round(diff / 6e4), 'minute');
-  if (abs < 864e5) return fmt.format(Math.round(diff / 36e5), 'hour');
-  return fmt.format(Math.round(diff / 864e5), 'day');
+  if (abs < 36e5) return agoText(Math.round(diff / 6e4), 'minute');
+  if (abs < 864e5) return agoText(Math.round(diff / 36e5), 'hour');
+  return agoText(Math.round(diff / 864e5), 'day');
 }
