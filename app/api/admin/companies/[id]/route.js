@@ -10,7 +10,7 @@ export const GET = route(async ({ user, params }) => {
 }, { auth: 'platform' });
 
 // POST { action, … }: extend { days }, plan { plan, seats, until }, end, payment { plan, seats, period, amount, how, reference, day, key },
-// automation { on }, autopay_off, note { note }, block { reason } or unblock.
+// automation { on }, industry { industry, stages }, autopay_off, note { note }, block { reason } or unblock.
 export const POST = route(async ({ request, user, params }) => {
   const { action, ...body } = (await readBody(request)) ?? {};
   const r = await changeCompany(user, params.id, action, body);

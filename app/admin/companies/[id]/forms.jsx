@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Modal } from '../../../components/ui';
 import { PAID_BY } from '@/lib/admin-kinds';
 import { PLANS, periodText, quote } from '@/lib/plans';
-import { Field, dayOf, planLabel, todayKey } from '../../parts';
+import { INDUSTRIES } from '@/lib/industries';
+import { Field, dayOf, industryLabel, planLabel, todayKey } from '../../parts';
 
 // The windows that change a company's plan. The server checks everything again.
 const plusDays = (day, by) => new Date(Date.parse(day) + by * 864e5).toISOString().slice(0, 10);
@@ -37,6 +38,21 @@ export function ChangePlan({ c, act, busy, onClose }) {
         <Field label="Last day of the plan"><input className="input" type="date" min={today} required value={f.until} onChange={e => set('until', e.target.value)} /></Field>
         <p className="hint">This changes what they can use, without noting a payment. If they paid you, use “Save a payment” instead.</p>
         <Buttons onClose={onClose} busy={busy} yes="Save the plan" />
+      </form>
+    </Modal>
+  );
+}
+
+// One plan is for one type of business. This is for someone who chose wrong; a second business needs its own account and plan.
+export function ChangeType({ c, act, busy, onClose }) {
+  const [industry, setIndustry] = useState(c.industry ?? 'real_estate'), [stages, setStages] = useState(true);
+  return (
+    <Modal title="Change business type" onClose={onClose}>
+      <form className="adm-form" onSubmit={async e => { e.preventDefault(); if (await act({ action: 'industry', industry, stages })) onClose(); }}>
+        <p className="hint adm-lead">Only when they chose the wrong type. A second business needs its own account and its own plan.</p>
+        <Field label="Their plan is for"><select className="select" value={industry} onChange={e => setIndustry(e.target.value)}>{Object.entries(INDUSTRIES).map(([id, t]) => <option key={id} value={id}>{t.label}</option>)}</select></Field>
+        <label className="toggle"><input type="checkbox" checked={stages} onChange={e => setStages(e.target.checked)} /> Also use its lead stages. Their leads move to the matching stage.</label>
+        <Buttons onClose={onClose} busy={busy} yes={`Change to ${industryLabel(industry)}`} off={industry === c.industry} />
       </form>
     </Modal>
   );

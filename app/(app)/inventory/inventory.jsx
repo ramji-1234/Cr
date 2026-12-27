@@ -17,7 +17,7 @@ const STATUS_ORDER = ['available', 'hold', 'booked', 'sold', 'blocked'];
 export function RealEstateOnly({ children }) {
   const user = useSession();
   if (setupOf(user).industry === 'real_estate') return children;
-  return <div className="card"><Empty icon="building" title="For real estate businesses">This page is part of the real estate tools. {isAdmin(user) ? <>Switch your industry to Real estate in <Link href="/settings">Settings</Link> to use it.</> : 'Ask your admin if you need it.'}</Empty></div>;
+  return <div className="card"><Empty icon="building" title="For real estate businesses">This page is part of the real estate tools. {user.industryLocked ? <>Your plan is for {setupOf(user).label} only. A real estate business needs its own account and plan.</> : isAdmin(user) ? <>Switch your industry to Real estate in <Link href="/settings">Settings</Link> to use it.</> : 'Ask your admin if you need it.'}</Empty></div>;
 }
 
 export function StatusCounts({ counts, total = true }) {

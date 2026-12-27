@@ -44,7 +44,7 @@ export async function authPages(start, asked) {
       hidden: { language: lang }, google: google(industry ? `&industry=${industry}` : ''),
       fields: [
         { name: 'company', label: t('Company name'), autoComplete: 'organization', placeholder: t('e.g. Sharma Dental Clinic') },
-        { name: 'industry', label: t('What do you sell?'), value: industry, options: Object.entries(INDUSTRIES).map(([value, x]) => ({ value, label: `${t(x.label)} · ${t(x.blurb)}` })) },
+        { name: 'industry', label: t('What do you sell?'), value: industry, options: Object.entries(INDUSTRIES).map(([value, x]) => ({ value, label: `${t(x.label)} · ${t(x.blurb)}` })), why: t('One plan is for one type of business. A second business needs its own account and plan.') },
         { name: 'name', label: t('Your name'), autoComplete: 'name' },
         { name: 'phone', label: t('Mobile number'), type: 'tel', autoComplete: 'tel', placeholder: '98765 43210', why: t('Customers can call or WhatsApp you on this number from what you share.') },
         { name: 'email', label: t('Work email'), type: 'email', autoComplete: 'email' },

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from '../../components/icons';
 import { Modal, api, useToast } from '../../components/ui';
+import { SUPPORT_EMAIL } from '@/lib/plans';
 import { FIELD_TYPES, INDUSTRIES, STAGE_COLORS, STAGE_TYPES, TYPE_COLORS, mapStages, setupOf } from '@/lib/industries';
 
 // Owners and admins shape the CRM to their business: industry, stages and lead fields.
@@ -13,7 +14,7 @@ export default function Pipeline({ user }) {
   if (!data) return null;
   return (
     <>
-      <Industry setup={data.setup} counts={data.counts} onSaved={load} />
+      {user.industryLocked ? <LockedIndustry setup={data.setup} /> : <Industry setup={data.setup} counts={data.counts} onSaved={load} />}
       <Stages setup={data.setup} counts={data.counts} onSaved={load} />
       <Fields setup={data.setup} onSaved={load} />
       <DealPipeline />
@@ -47,6 +48,17 @@ function useSave(onSaved) {
   return [busy, save];
 }
 
+// After a plan is bought, the business type is fixed: one plan is for one type of business.
+function LockedIndustry({ setup }) {
+  const t = INDUSTRIES[setup.industry];
+  return (
+    <Card icon="target" title="Your industry" hint={`Your plan is for ${t.label} only.`}>
+      <div className="industry-grid"><div className="industry on"><Icon name={t.icon} /><span><strong>{t.label}</strong><small>{t.blurb}</small></span><span className="pill ok"><Icon name="lock" size={12} /> Locked</span></div></div>
+      <p className="hint">Each plan is for one type of business. For another business, create a new company account with a different email and choose a plan there. Chose the wrong type by mistake? Write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+    </Card>
+  );
+}
+
 function Industry({ setup, counts, onSaved }) {
   const [pick, setPick] = useState(null);
   const [busy, save] = useSave(onSaved);
@@ -57,7 +69,7 @@ function Industry({ setup, counts, onSaved }) {
   const moves = Object.entries(plan).filter(([a, b]) => a !== b && counts[a]);
 
   return (
-    <Card icon="target" title="Your industry" hint="Sets the wording across the CRM, and gives you ready-made stages and fields.">
+    <Card icon="target" title="Your industry" hint="Sets the wording across the CRM, and gives you ready-made stages and fields. When you buy a plan, it is locked to this type.">
       <div className="industry-grid">
         {Object.entries(INDUSTRIES).map(([id, t]) => (
           <button key={id} type="button" className={'industry' + (setup.industry === id ? ' on' : '')} onClick={() => setup.industry !== id && setPick(id)}>

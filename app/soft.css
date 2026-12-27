@@ -797,6 +797,10 @@ html:has(.feat[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .swap-old { display: none; }
 }
 
+.one-business { margin: 22px 0 0; text-align: center; }
+.one-business svg { vertical-align: -2px; }
+div.industry { max-width: 340px; grid-column: 1 / -1; width: 100%; }
+
 /* Windows high contrast removes shadows: draw plain edges there, so buttons, fields and cards can still be seen. */
 @media (forced-colors: active) {
   .card, .btn, .icon-btn, .chip, .input, .select, .textarea, .segmented, .modal, .sidebar, .mobile-bar, .stat, .kpi, .page-head, .soft-card, .soft-go, .soft-back, .soft-switch, .soft-steps, .soft-ring, .ring-knob, .board-col, .deal-card, .tick, .switch { border: 1px solid ButtonBorder !important; }

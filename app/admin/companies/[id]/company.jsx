@@ -8,7 +8,7 @@ import { Kpi, Panel } from '../../../components/stat-cards';
 import { PANEL_ACTIONS, ROLES } from '@/lib/admin-kinds';
 import { periodText } from '@/lib/plans';
 import { Card, Facts, Head, List, Loaded, LogList, PaidBadge, PersonCell, Reach, Seen, StateBadge, Sure, dayOf, endsText, howPaid, industryLabel, minutesText, n, people, planLabel, rs, useAct, useLoad } from '../../parts';
-import { AddDays, Block, ChangePlan, SavePayment } from './forms';
+import { AddDays, Block, ChangePlan, ChangeType, SavePayment } from './forms';
 
 const at = (day, options) => new Date(day + 'T00:00').toLocaleDateString('en-IN', options);
 
@@ -52,6 +52,7 @@ function Details({ c, reload, start }) {
         <Card icon="card" title="Plan and payments" hint="What you change here works for them at once.">
           <Facts rows={[
             ['Plan', <><StateBadge key="b" state={c.state} plan={c.plan} /> {c.state !== 'plan' && c.plan !== 'trial' && planLabel(c.plan)}</>],
+            ['For', <>{industryLabel(c.industry)} only{' '}<span className={'badge ' + (c.industryLocked ? 'ok' : 'badge-amber')} title={c.industryLocked ? 'They bought a plan, so they can’t change it.' : 'They can still change it until they buy a plan.'}>{c.industryLocked ? 'Locked' : 'Not locked yet'}</span></>],
             ['Users', `${n(c.people)} of ${n(c.seats)} in use`],
             [running ? 'Runs until' : 'Ended on', c.state === 'waiting' ? 'Trial not started' : dayOf(c.ends)],
             ['Auto-pay', c.mandate ? `On since ${dayOf(c.mandate.since)}: ${rs(c.mandate.amount)} for ${planLabel(c.mandate.plan)}` : 'Off'],
@@ -61,6 +62,7 @@ function Details({ c, reload, start }) {
             <button className="btn btn-primary" onClick={() => setOpen('payment')}><Icon name="plus" />Save a payment</button>
             <button className="btn" onClick={() => setOpen('extend')}><Icon name="calendar" />Add days</button>
             <button className="btn" onClick={() => setOpen('plan')}><Icon name="edit" />Change plan</button>
+            <button className="btn" onClick={() => setOpen('industry')}><Icon name="target" />Change business type</button>
             {c.autopay && <button className="btn" onClick={() => setOpen('autopay_off')}><Icon name="x" />Cancel auto-pay</button>}
             {running && !c.autopay && <button className="btn btn-danger" onClick={() => setOpen('end')}><Icon name="stop" />End plan</button>}
           </div>
@@ -113,6 +115,7 @@ function Details({ c, reload, start }) {
 
       {open === 'extend' && <AddDays c={c} act={act} busy={busy} onClose={close} />}
       {open === 'plan' && <ChangePlan c={c} act={act} busy={busy} onClose={close} />}
+      {open === 'industry' && <ChangeType c={c} act={act} busy={busy} onClose={close} />}
       {open === 'payment' && <SavePayment c={c} act={act} busy={busy} onClose={close} />}
       {open === 'block' && <Block c={c} act={act} busy={busy} onClose={close} />}
       {simple && <Sure title={simple.title} yes={simple.yes} danger={simple.danger} busy={busy} onClose={close} onYes={async () => { if (await act({ action: open })) close(); }}><p>{simple.text}</p></Sure>}

@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import Icon from '../../components/icons';
 import PlanCards from '../../components/plan-cards';
 import { Modal, api, isAdmin, rupees, useSession, useToast } from '../../components/ui';
+import { setupOf } from '@/lib/industries';
 import { AUTOPAY_NOTICE_DAYS, PLANS, PLAN_DAYS, TRIAL_DAYS, quote } from '@/lib/plans';
 
 const RAZORPAY = 'https://checkout.razorpay.com/v1/checkout.js', CASHFREE = 'https://sdk.cashfree.com/js/v3/cashfree.js';
@@ -27,6 +29,7 @@ export default function Billing() {
   const [checking, setChecking] = useState(false);
   const [setup, setSetup] = useState(null); // { kind: 'trial' | 'renew', plan, seats, needPhone, error }: the auto-pay window
   const [stopping, setStopping] = useState(false);
+  const [sure, setSure] = useState(null); // the first purchase waits here until they agree which business it is for
   const [payNow, setPayNow] = useState(false); // skip the trial and pay by hand
   const [error, setError] = useState('');
 
@@ -169,6 +172,7 @@ export default function Billing() {
     }
   }
 
+  const business = setupOf(user).label;
   const ends = dateText, day = d => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   const auto = info?.autopay?.active, offer = info?.autopay?.offer, trial = (info ? offer === 'trial' : access.notStarted) && !payNow;
   const price = setup && quote(setup.plan, setup.seats, 'month');
@@ -224,7 +228,7 @@ export default function Billing() {
         </div>
       )}
 
-      <PlanCards trial={trial} onChoose={trial ? (plan, seats) => { setError(''); setSetup({ kind: 'trial', plan, seats }); } : choose} current={access} company={user.companyName} person={user} minSeats={Math.max(2, info?.users ?? 2)} busy={busy} />
+      <PlanCards trial={trial} onChoose={(...picked) => { const go = () => (trial ? (setError(''), setSetup({ kind: 'trial', plan: picked[0], seats: picked[1] })) : choose(...picked)); if (user.industryLocked) go(); else setSure({ plan: picked[0], go }); }} business={business} current={access} company={user.companyName} person={user} minSeats={Math.max(2, info?.users ?? 2)} busy={busy} />
 
       {info?.payments?.length > 0 && (
         <div className="card" style={{ marginTop: 26 }}>
@@ -249,6 +253,17 @@ export default function Billing() {
       )}
 
       <p className="hint" style={{ marginTop: 22, textAlign: 'center' }}>Prices in Indian rupees. {info?.checkout === 'razorpay' ? 'Secure payments by Razorpay (UPI, cards, net banking).' : info?.checkout === 'cashfree' ? 'Secure payments by Cashfree (UPI, cards, net banking).' : ''}</p>
+
+      {sure && (
+        <Modal title={`${PLANS[sure.plan].name} for ${business} only`} onClose={() => setSure(null)}>
+          <p style={{ marginTop: 0 }}>Each plan is for <b>one type of business</b>. This plan will work for <b>{business}</b>, and you can’t change the type after you buy it.</p>
+          <p className="hint" style={{ marginTop: 10 }}>Do you have another business too? It needs its own account and its own plan. Is {business} wrong? Change it first in Settings.</p>
+          <div className="row">
+            <Link className="btn" href="/settings">Change type</Link>
+            <button className="btn btn-primary" onClick={() => { setSure(null); sure.go(); }}><Icon name="check" />Yes, for {business}</button>
+          </div>
+        </Modal>
+      )}
 
       {askPhone && (
         <Modal title="Your mobile number" onClose={() => setAskPhone(null)}>

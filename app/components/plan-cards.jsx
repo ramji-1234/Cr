@@ -51,8 +51,9 @@ function FeaturesWindow({ start, onClose }) {
 }
 
 // trial: the buttons start the free trial with auto-pay (28-day plans only). autopay: the public page says the trial needs it.
+// business: what the plan is for, e.g. “Real estate” (in the app).
 // Plan picker. In the app, onChoose(plan, seats, period) starts checkout; on the public page, buttons link to sign-up.
-export default function PlanCards({ onChoose, current, minSeats = 2, busy, company, person, trial = false, autopay = false }) {
+export default function PlanCards({ onChoose, current, minSeats = 2, busy, company, person, business, trial = false, autopay = false }) {
   const [picked, setPeriod] = useState('month');
   const period = trial ? 'month' : picked;
   const [expert, setExpert] = useState(false);
@@ -135,6 +136,7 @@ export default function PlanCards({ onChoose, current, minSeats = 2, busy, compa
           {allFeatures(PLANS.business)}
         </div>
       </div>
+      <p className="hint one-business"><Icon name="lock" size={13} /> {business ? <>Each plan is for one type of business. Yours is for <b>{business}</b>.</> : 'Each plan is for one type of business, for example only real estate.'} A second business needs its own plan.</p>
       <ExpertServices company={company} person={person} />
       {features && <FeaturesWindow start={features} onClose={() => setFeatures(null)} />}
       {expert && <ExpertForm service={`${PLANS.business.name} plan`} company={company} person={person} onClose={() => setExpert(false)} />}
