@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from '../../components/icons';
-import { Avatar, Empty, api, relativeTime, useSession } from '../../components/ui';
+import { Avatar, Empty, api, relativeTime, useSession, useT } from '../../components/ui';
 import { BarChart, SERIES } from '../../components/charts';
 import { money } from '@/lib/deals';
 import { Tile } from './reports';
+import { sourceText } from '../lead-tags';
+import { dateLang } from '@/lib/i18n/languages';
 
 // ---------- shared: date range, loading, Excel ----------
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -18,15 +20,16 @@ export const PRESETS = [
   ['last', 'Last month', () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))]; }],
   ['90d', 'Last 90 days', () => [daysAgo(89), daysAgo(0)]],
 ];
-const dayLabel = key => new Date(key + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const dayLabel = key => new Date(key + 'T00:00').toLocaleDateString(dateLang(), { day: 'numeric', month: 'short' });
 const count = v => Number(v ?? 0).toLocaleString('en-IN');
 const pct = v => (v === null || v === undefined ? '–' : v + '%');
-const talk = s => (!s ? '0 min' : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : s >= 60 ? `${Math.round(s / 60)} min` : `${s}s`);
+const talk = (s, t) => (!s ? t('{n} min', { n: 0 }) : s >= 3600 ? t('{h}h {m}m', { h: Math.floor(s / 3600), m: Math.round((s % 3600) / 60) }) : s >= 60 ? t('{n} min', { n: Math.round(s / 60) }) : t('{n}s', { n: s }));
 // 7 am to 10 pm, and more only when somebody called earlier or later.
 const workHours = all => { const on = all.filter(h => h.calls).map(h => h.hour); return all.filter(h => h.hour >= Math.min(7, ...on) && h.hour <= Math.max(22, ...on)); };
 const hourLabel = h => (h === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' : h - 12 + 'p');
 
 export function RangeBar({ range, setRange, onExcel, busy }) {
+  const t = useT();
   const user = useSession();
   // Dates are written in the browser's language, so they're drawn only once the page is in the browser.
   const [mounted, setMounted] = useState(false);
@@ -35,17 +38,17 @@ export function RangeBar({ range, setRange, onExcel, busy }) {
   return (
     <div className="card card-pad report-bar range-bar">
       <div className="range-presets">
-        <select className="select" value={range.preset} aria-label="Period" onChange={e => {
+        <select className="select" value={range.preset} aria-label={t('Period')} onChange={e => {
           const p = PRESETS.find(x => x[0] === e.target.value);
           setRange(p ? { preset: p[0], from: p[2]()[0], to: p[2]()[1] } : { ...range, preset: 'custom' });
         }}>
-          {PRESETS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          <option value="custom">Choose dates…</option>
+          {PRESETS.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+          <option value="custom">{t('Choose dates…')}</option>
         </select>
         {custom && <>
-          <input className="input" type="date" value={range.from} max={range.to} onChange={e => e.target.value && setRange({ ...range, from: e.target.value })} aria-label="From" />
-          <span className="hint">to</span>
-          <input className="input" type="date" value={range.to} min={range.from} max={daysAgo(0)} onChange={e => e.target.value && setRange({ ...range, to: e.target.value })} aria-label="To" />
+          <input className="input" type="date" value={range.from} max={range.to} onChange={e => e.target.value && setRange({ ...range, from: e.target.value })} aria-label={t('From')} />
+          <span className="hint">{t('to')}</span>
+          <input className="input" type="date" value={range.to} min={range.from} max={daysAgo(0)} onChange={e => e.target.value && setRange({ ...range, to: e.target.value })} aria-label={t('To')} />
         </>}
         {!custom && mounted && <span className="hint">{dayLabel(range.from)}{range.from !== range.to ? ` – ${dayLabel(range.to)}` : ''}</span>}
       </div>
@@ -74,8 +77,9 @@ export async function excel(name, sheets) {
 }
 
 function Loading({ data, error, children }) {
-  if (error && !data) return <div className="notice danger"><Icon name="alert" /><div className="grow">{error}</div></div>;
-  if (!data) return <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> Loading report…</div>;
+  const t = useT();
+  if (error && !data) return <div className="notice danger"><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>;
+  if (!data) return <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> {t('Loading report…')}</div>;
   return children;
 }
 
@@ -108,6 +112,7 @@ const fileName = (kind, range, who) => `TAG ${kind} ${range.from} to ${range.to}
 
 // ---------- calls ----------
 export function CallsTab({ range, setRange, person, who }) {
+  const t = useT();
   const { data, error } = useReport('calls', range, person);
   const [view, setView] = useState('chart');
   const s = data?.summary;
@@ -123,33 +128,33 @@ export function CallsTab({ range, setRange, person, who }) {
       <Loading data={data} error={error}>{data && (
         <div className="stack report">
           <div className="stats report-stats">
-            <Tile icon="phone" tone="brand" value={count(s.calls)} label={`Calls · about ${s.perDay} a day when calling`} />
-            <Tile icon="check" tone="green" value={pct(s.connectRate)} label={`Connected · ${count(s.connected)} calls`} />
-            <Tile icon="clock" tone="blue" value={talk(s.talkSeconds)} label="Talk time" />
-            <Tile icon="spark" tone="violet" value={s.averageSeconds === null ? '–' : talk(s.averageSeconds)} label="Average call" />
+            <Tile icon="phone" tone="brand" value={count(s.calls)} label={t('Calls · about {perDay} a day when calling', { perDay: s.perDay })} />
+            <Tile icon="check" tone="green" value={pct(s.connectRate)} label={t('Connected · {count} calls', { count: count(s.connected) })} />
+            <Tile icon="clock" tone="blue" value={talk(s.talkSeconds, t)} label={t('Talk time')} />
+            <Tile icon="spark" tone="violet" value={s.averageSeconds === null ? '–' : talk(s.averageSeconds, t)} label={t('Average call')} />
           </div>
-          <Card icon="chart" title="Calls per day" hint="Tap a bar for the numbers."
-            right={<div className="segmented small" role="tablist" aria-label="Chart or table">{[['chart', 'Chart'], ['table', 'Table']].map(([id, l]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'on' : ''} onClick={() => setView(id)}>{l}</button>)}</div>}>
+          <Card icon="chart" title={t('Calls per day')} hint={t('Tap a bar for the numbers.')}
+            right={<div className="segmented small" role="tablist" aria-label={t('Chart or table')}>{[['chart', 'Chart'], ['table', 'Table']].map(([id, l]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'on' : ''} onClick={() => setView(id)}>{t(l)}</button>)}</div>}>
             {view === 'chart' ? (
-              <div className="card-pad"><BarChart label="Calls and connected calls per day" data={data.days} keyOf={d => d.day} labelOf={d => String(Number(d.day.slice(8)))} titleOf={d => dayLabel(d.day)}
-                format={v => count(v)} series={[{ key: 'calls', label: 'Calls', color: SERIES.blue }, { key: 'connected', label: 'Connected', color: SERIES.orange }]} /></div>
+              <div className="card-pad"><BarChart label={t('Calls and connected calls per day')} data={data.days} keyOf={d => d.day} labelOf={d => String(Number(d.day.slice(8)))} titleOf={d => dayLabel(d.day)}
+                format={v => count(v)} series={[{ key: 'calls', label: t('Calls'), color: SERIES.blue }, { key: 'connected', label: t('Connected'), color: SERIES.orange }]} /></div>
             ) : (
-              <div className="table-wrap flat"><table className="grid report-table static"><thead><tr><th>Day</th><th className="num">Calls</th><th className="num">Connected</th></tr></thead>
+              <div className="table-wrap flat"><table className="grid report-table static"><thead><tr><th>{t('Day')}</th><th className="num">{t('Calls')}</th><th className="num">{t('Connected')}</th></tr></thead>
                 <tbody>{[...data.days].reverse().map(d => <tr key={d.day}><td>{dayLabel(d.day)}</td><td className="num">{d.calls}</td><td className="num">{d.connected}</td></tr>)}</tbody></table></div>
             )}
           </Card>
-          <Card icon="users" title="Each person" hint="Connect rate = calls that weren’t no-answer or wrong number.">
+          <Card icon="users" title={t('Each person')} hint={t('Connect rate = calls that weren’t no-answer or wrong number.')}>
             <div className="table-wrap flat"><table className="grid report-table static">
-              <thead><tr><th>Person</th><th className="num">Calls</th><th className="num">Connected</th><th className="num">Rate</th><th className="num">Talk time</th><th className="num">Avg call</th><th className="num">Per day</th><th className="num">Leads</th></tr></thead>
+              <thead><tr><th>{t('Person')}</th><th className="num">{t('Calls')}</th><th className="num">{t('Connected')}</th><th className="num">{t('Rate')}</th><th className="num">{t('Talk time')}</th><th className="num">{t('Avg call')}</th><th className="num">{t('Per day')}</th><th className="num">{t('Leads')}</th></tr></thead>
               <tbody>{data.people.map(p => (
                 <tr key={p.id}><td><span className="person-cell"><Avatar name={p.name} size="xs" />{p.name}</span></td><td className="num">{p.calls}</td><td className="num">{p.connected}</td>
-                  <td className="num">{pct(p.connectRate)}</td><td className="num">{talk(p.talkSeconds)}</td><td className="num">{p.averageSeconds === null ? '–' : talk(p.averageSeconds)}</td><td className="num">{p.perDay}</td><td className="num">{p.leads}</td></tr>
+                  <td className="num">{pct(p.connectRate)}</td><td className="num">{talk(p.talkSeconds, t)}</td><td className="num">{p.averageSeconds === null ? '–' : talk(p.averageSeconds, t)}</td><td className="num">{p.perDay}</td><td className="num">{p.leads}</td></tr>
               ))}</tbody></table></div>
           </Card>
-          <Card icon="clock" title="Best time to call" hint="Calls and connected calls by hour of the day. Call when people pick up.">
-            <div className="card-pad"><BarChart label="Calls by hour of day" height={190} data={workHours(data.hours)} keyOf={d => String(d.hour)} labelOf={d => hourLabel(d.hour)}
+          <Card icon="clock" title={t('Best time to call')} hint={t('Calls and connected calls by hour of the day. Call when people pick up.')}>
+            <div className="card-pad"><BarChart label={t('Calls by hour of day')} height={190} data={workHours(data.hours)} keyOf={d => String(d.hour)} labelOf={d => hourLabel(d.hour)}
               titleOf={d => `${hourLabel(d.hour)}m – ${hourLabel((d.hour + 1) % 24)}m`} format={v => count(v)}
-              series={[{ key: 'calls', label: 'Calls', color: SERIES.blue }, { key: 'connected', label: 'Connected', color: SERIES.orange }]} /></div>
+              series={[{ key: 'calls', label: t('Calls'), color: SERIES.blue }, { key: 'connected', label: t('Connected'), color: SERIES.orange }]} /></div>
           </Card>
         </div>
       )}</Loading>
@@ -159,6 +164,7 @@ export function CallsTab({ range, setRange, person, who }) {
 
 // ---------- leads, stages, sources ----------
 export function LeadsTab({ range, setRange, person, who }) {
+  const t = useT();
   const { data, error } = useReport('leads', range, person);
   const s = data?.summary;
   const download = () => excel(fileName('leads', range, who), {
@@ -176,50 +182,50 @@ export function LeadsTab({ range, setRange, person, who }) {
       <Loading data={data} error={error}>{data && (
         <div className="stack report">
           <div className="stats report-stats">
-            <Tile icon="plus" tone="brand" value={count(s.leads)} label="New leads in this period" />
-            <Tile icon="check" tone="green" value={count(s.converted)} label={`Won so far${s.leads ? ` · ${Math.round((s.converted / s.leads) * 100)}%` : ''}`} />
-            <Tile icon="alert" tone="rose" value={count(s.untouched)} label="Open leads never called" />
-            <Tile icon="clock" tone="amber" value={`${s.averageAgeDays} d`} label="Average age of open leads" />
+            <Tile icon="plus" tone="brand" value={count(s.leads)} label={t('New leads in this period')} />
+            <Tile icon="check" tone="green" value={count(s.converted)} label={t('Won so far{x}', { x: s.leads ? ` · ${Math.round((s.converted / s.leads) * 100)}%` : '' })} />
+            <Tile icon="alert" tone="rose" value={count(s.untouched)} label={t('Open leads never called')} />
+            <Tile icon="clock" tone="amber" value={t('{n} d', { n: s.averageAgeDays })} label={t('Average age of open leads')} />
           </div>
           <div className="report-two">
-            <Card icon="filter" title="Funnel" hint="Of the leads that came in, how many got at least this far." pad>
-              {s.leads === 0 ? <p className="hint" style={{ margin: 0 }}>No new leads in this period.</p> : (
+            <Card icon="filter" title={t('Funnel')} hint={t('Of the leads that came in, how many got at least this far.')} pad>
+              {s.leads === 0 ? <p className="hint" style={{ margin: 0 }}>{t('No new leads in this period.')}</p> : (
 <>
-                <HBars max={Math.max(1, s.leads)} rows={data.funnel.map(f => ({ label: f.name, value: f.reached, color: f.color,
-                  note: f.fromPrevious === null ? `${f.ofAll}% of leads` : `${f.fromPrevious}% of the step before` }))} />
-                {data.outcomes.some(o => o.reached) && <p className="hint funnel-out">Along the way: {data.outcomes.filter(o => o.reached).map(o => `${o.name} ${o.reached}`).join(' · ')}</p>}
+                <HBars max={Math.max(1, s.leads)} rows={data.funnel.map(f => ({ label: t(f.name), value: f.reached, color: f.color,
+                  note: f.fromPrevious === null ? t('{ofAll}% of leads', { ofAll: f.ofAll }) : t('{fromPrevious}% of the step before', { fromPrevious: f.fromPrevious }) }))} />
+                {data.outcomes.some(o => o.reached) && <p className="hint funnel-out">{t('Along the way:')} {data.outcomes.filter(o => o.reached).map(o => `${t(o.name)} ${o.reached}`).join(' · ')}</p>}
                 </>
               )}
             </Card>
-            <Card icon="list" title="Where they are now" hint="Current stage of the leads that came in." pad>
-              {s.leads === 0 ? <p className="hint" style={{ margin: 0 }}>No new leads in this period.</p> : <HBars rows={data.stages.filter(x => x.leads).map(x => ({ label: x.name, value: x.leads, color: x.color }))} />}
+            <Card icon="list" title={t('Where they are now')} hint={t('Current stage of the leads that came in.')} pad>
+              {s.leads === 0 ? <p className="hint" style={{ margin: 0 }}>{t('No new leads in this period.')}</p> : <HBars rows={data.stages.filter(x => x.leads).map(x => ({ label: t(x.name), value: x.leads, color: x.color }))} />}
             </Card>
           </div>
-          <Card icon="globe" title="Lead sources" hint="Leads from each source in this period, how many were called and won, and the sales from them.">
-            {data.sources.length === 0 ? <p className="hint card-pad" style={{ margin: 0 }}>No new leads in this period.</p> : (
+          <Card icon="globe" title={t('Lead sources')} hint={t('Leads from each source in this period, how many were called and won, and the sales from them.')}>
+            {data.sources.length === 0 ? <p className="hint card-pad" style={{ margin: 0 }}>{t('No new leads in this period.')}</p> : (
               <div className="table-wrap flat"><table className="grid report-table static">
-                <thead><tr><th>Source</th><th className="num">Leads</th><th className="num">Called</th><th className="num">Won</th><th className="num">Won %</th><th className="num">Deals</th><th className="num">Sales</th></tr></thead>
+                <thead><tr><th>{t('Source')}</th><th className="num">{t('Leads')}</th><th className="num">{t('Called')}</th><th className="num">{t('Won')}</th><th className="num">{t('Won %')}</th><th className="num">{t('Deals')}</th><th className="num">{t('Sales')}</th></tr></thead>
                 <tbody>{data.sources.map(x => (
-                  <tr key={x.source}><td>{x.source}</td><td className="num">{x.leads}</td><td className="num">{x.contacted} <span className="hint">({x.contactRate}%)</span></td><td className="num">{x.converted}</td>
+                  <tr key={x.source}><td>{sourceText(t, x.source)}</td><td className="num">{x.leads}</td><td className="num">{x.contacted} <span className="hint">({x.contactRate}%)</span></td><td className="num">{x.converted}</td>
                     <td className="num">{x.conversionRate}%</td><td className="num">{x.dealsWon}</td><td className="num">{money(x.revenue, true)}</td></tr>
                 ))}</tbody></table></div>
             )}
           </Card>
           <div className="report-two">
-            <Card icon="arrow" title="Stage to stage" hint="Leads that moved between stages in this period.">
-              {data.moves.length === 0 ? <p className="hint card-pad" style={{ margin: 0 }}>No stage changes recorded in this period. (History is kept from now on.)</p> : (
-                <div className="table-wrap flat"><table className="grid report-table static"><thead><tr><th>From</th><th>To</th><th className="num">Leads</th></tr></thead>
-                  <tbody>{data.moves.map(m => <tr key={m.from + m.to}><td>{m.from}</td><td>{m.to}</td><td className="num">{m.leads}</td></tr>)}</tbody></table></div>
+            <Card icon="arrow" title={t('Stage to stage')} hint={t('Leads that moved between stages in this period.')}>
+              {data.moves.length === 0 ? <p className="hint card-pad" style={{ margin: 0 }}>{t('No stage changes recorded in this period. (History is kept from now on.)')}</p> : (
+                <div className="table-wrap flat"><table className="grid report-table static"><thead><tr><th>{t('From')}</th><th>{t('To')}</th><th className="num">{t('Leads')}</th></tr></thead>
+                  <tbody>{data.moves.map(m => <tr key={m.from + m.to}><td>{t(m.from)}</td><td>{t(m.to)}</td><td className="num">{m.leads}</td></tr>)}</tbody></table></div>
               )}
             </Card>
-            <Card icon="clock" title="Age of open leads" hint="Today, for all open leads (not only this period)." pad>
-              <HBars rows={data.ages.map(a => ({ label: a.label, value: a.leads }))} color={SERIES.orange} />
+            <Card icon="clock" title={t('Age of open leads')} hint={t('Today, for all open leads (not only this period).')} pad>
+              <HBars rows={data.ages.map(a => ({ label: t(a.label), value: a.leads }))} color={SERIES.orange} />
             </Card>
           </div>
-          <Card icon="alert" title="Never called" hint="Oldest open leads nobody has called yet. Tap to open.">
-            {data.untouched.length === 0 ? <Empty icon="check" title="Every open lead has been called">Nice work.</Empty> : (
+          <Card icon="alert" title={t('Never called')} hint={t('Oldest open leads nobody has called yet. Tap to open.')}>
+            {data.untouched.length === 0 ? <Empty icon="check" title={t('Every open lead has been called')}>{t('Nice work.')}</Empty> : (
               <ul className="report-list">{data.untouched.map(l => (
-                <li key={l.id}><Link className="grow untouched-link" href={`/?lead=${l.id}`}><strong>{l.name}</strong><small>{[l.phone, l.source, l.assignedName ?? 'Unassigned', `added ${relativeTime(l.createdAt)}`].filter(Boolean).join(' · ')}</small></Link><Icon name="arrow" size={16} /></li>
+                <li key={l.id}><Link className="grow untouched-link" href={`/?lead=${l.id}`}><strong>{l.name}</strong><small>{[l.phone, l.source && sourceText(t, l.source), l.assignedName ?? t('Unassigned'), t('added {time}', { time: relativeTime(l.createdAt) })].filter(Boolean).join(' · ')}</small></Link><Icon name="arrow" size={16} /></li>
               ))}</ul>
             )}
           </Card>
@@ -231,6 +237,7 @@ export function LeadsTab({ range, setRange, person, who }) {
 
 // ---------- deals ----------
 export function PipelineTab({ range, setRange, person, who }) {
+  const t = useT();
   const { data, error } = useReport('pipeline', range, person);
   const s = data?.summary;
   const download = () => excel(fileName('pipeline', range, who), {
@@ -246,33 +253,33 @@ export function PipelineTab({ range, setRange, person, who }) {
       <Loading data={data} error={error}>{data && (
         <div className="stack report">
           <div className="stats report-stats">
-            <Tile icon="target" tone="brand" value={money(s.openValue, true)} label={`Open pipeline · ${s.openDeals} deal${s.openDeals === 1 ? '' : 's'}`} />
-            <Tile icon="spark" tone="violet" value={money(s.weighted, true)} label="Likely, by stage chance" />
-            <Tile icon="check" tone="green" value={money(s.wonValue, true)} label={`Won in this period · ${s.won} deal${s.won === 1 ? '' : 's'}`} />
-            <Tile icon="flame" tone="amber" value={pct(s.winRate)} label={`Win rate · ${s.won} won, ${s.lost} lost`} />
-            <Tile icon="star" tone="blue" value={s.averageDeal ? money(s.averageDeal, true) : '–'} label="Average deal won" />
-            <Tile icon="clock" tone="rose" value={s.cycleDays === null ? '–' : `${s.cycleDays} d`} label="Sales cycle (added → won)" />
+            <Tile icon="target" tone="brand" value={money(s.openValue, true)} label={t(s.openDeals === 1 ? 'Open pipeline · {openDeals} deal' : 'Open pipeline · {openDeals} deals', { openDeals: s.openDeals })} />
+            <Tile icon="spark" tone="violet" value={money(s.weighted, true)} label={t('Likely, by stage chance')} />
+            <Tile icon="check" tone="green" value={money(s.wonValue, true)} label={t(s.won === 1 ? 'Won in this period · {won} deal' : 'Won in this period · {won} deals', { won: s.won })} />
+            <Tile icon="flame" tone="amber" value={pct(s.winRate)} label={t('Win rate · {won} won, {lost} lost', { won: s.won, lost: s.lost })} />
+            <Tile icon="star" tone="blue" value={s.averageDeal ? money(s.averageDeal, true) : '–'} label={t('Average deal won')} />
+            <Tile icon="clock" tone="rose" value={s.cycleDays === null ? '–' : t('{n} d', { n: s.cycleDays })} label={t('Sales cycle (added → won)')} />
           </div>
           <div className="report-two">
-            <Card icon="pipeline" title="Open deals by stage" hint="All open deals today, by value." pad>
-              {s.openDeals === 0 ? <p className="hint" style={{ margin: 0 }}>No open deals.</p>
-                : <HBars rows={data.byStage.map(x => ({ label: `${x.stage}${x.chance ? ` · ${x.chance}%` : ''}`, value: x.value, note: `${x.deals} deal${x.deals === 1 ? '' : 's'}` }))} format={v => money(v, true)} />}
+            <Card icon="pipeline" title={t('Open deals by stage')} hint={t('All open deals today, by value.')} pad>
+              {s.openDeals === 0 ? <p className="hint" style={{ margin: 0 }}>{t('No open deals.')}</p>
+                : <HBars rows={data.byStage.map(x => ({ label: `${t(x.stage)}${x.chance ? ` · ${x.chance}%` : ''}`, value: x.value, note: t(x.deals === 1 ? '{deals} deal' : '{deals} deals', { deals: x.deals }) }))} format={v => money(v, true)} />}
             </Card>
-            <Card icon="x" title="Why deals were lost" hint="Deals lost in this period." pad>
-              {data.reasons.length === 0 ? <p className="hint" style={{ margin: 0 }}>No deals lost in this period.</p>
-                : <HBars rows={data.reasons.map(r => ({ label: r.reason, value: r.deals, note: money(r.value, true) }))} color={SERIES.orange} />}
+            <Card icon="x" title={t('Why deals were lost')} hint={t('Deals lost in this period.')} pad>
+              {data.reasons.length === 0 ? <p className="hint" style={{ margin: 0 }}>{t('No deals lost in this period.')}</p>
+                : <HBars rows={data.reasons.map(r => ({ label: t(r.reason), value: r.deals, note: money(r.value, true) }))} color={SERIES.orange} />}
             </Card>
           </div>
-          <Card icon="chart" title="Won and lost, month by month" hint={`12 months up to ${new Date(range.to + 'T00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}, by value.`}>
-            <div className="card-pad"><BarChart label="Value of deals won and lost by month" data={data.months} format={(v, short) => money(v, short)}
-              series={[{ key: 'wonValue', label: 'Won', color: SERIES.blue }, { key: 'lostValue', label: 'Lost', color: SERIES.orange }]} /></div>
+          <Card icon="chart" title={t('Won and lost, month by month')} hint={t('12 months up to {date}, by value.', { date: new Date(range.to + 'T00:00').toLocaleDateString(dateLang(), { month: 'long', year: 'numeric' }) })}>
+            <div className="card-pad"><BarChart label={t('Value of deals won and lost by month')} data={data.months} format={(v, short) => money(v, short)}
+              series={[{ key: 'wonValue', label: t('Won'), color: SERIES.blue }, { key: 'lostValue', label: t('Lost'), color: SERIES.orange }]} /></div>
           </Card>
-          <Card icon="users" title="Each person" hint="Won, lost and cycle are for this period; open deals are today.">
+          <Card icon="users" title={t('Each person')} hint={t('Won, lost and cycle are for this period; open deals are today.')}>
             <div className="table-wrap flat"><table className="grid report-table static">
-              <thead><tr><th>Person</th><th className="num">Won</th><th className="num">Won ₹</th><th className="num">Lost</th><th className="num">Win rate</th><th className="num">Avg deal</th><th className="num">Cycle</th><th className="num">Open ₹</th></tr></thead>
+              <thead><tr><th>{t('Person')}</th><th className="num">{t('Won')}</th><th className="num">{t('Won ₹')}</th><th className="num">{t('Lost')}</th><th className="num">{t('Win rate')}</th><th className="num">{t('Avg deal')}</th><th className="num">{t('Cycle')}</th><th className="num">{t('Open ₹')}</th></tr></thead>
               <tbody>{data.people.map(p => (
                 <tr key={p.id}><td><span className="person-cell"><Avatar name={p.name} size="xs" />{p.name}</span></td><td className="num">{p.won}</td><td className="num">{money(p.wonValue, true)}</td><td className="num">{p.lost}</td>
-                  <td className="num">{pct(p.winRate)}</td><td className="num">{p.averageDeal ? money(p.averageDeal, true) : '–'}</td><td className="num">{p.cycleDays === null ? '–' : `${p.cycleDays} d`}</td><td className="num">{money(p.openValue, true)}</td></tr>
+                  <td className="num">{pct(p.winRate)}</td><td className="num">{p.averageDeal ? money(p.averageDeal, true) : '–'}</td><td className="num">{p.cycleDays === null ? '–' : t('{n} d', { n: p.cycleDays })}</td><td className="num">{money(p.openValue, true)}</td></tr>
               ))}</tbody></table></div>
           </Card>
         </div>
@@ -285,42 +292,43 @@ export function PipelineTab({ range, setRange, person, who }) {
 const STATE = { on_call: ['On a call', 'live'], calling: ['Calling', 'live'], recent: ['Called within the hour', 'recent'], idle: ['Not calling', 'idle'] };
 
 export function LiveTab() {
+  const t = useT();
   const user = useSession();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(() => api('/api/reports/live').then(d => { setData(d); setError(''); }).catch(e => setError(e.message)), []);
-  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
-  if (error && !data) return <div className="notice danger"><Icon name="alert" /><div className="grow">{error}</div></div>;
-  if (!data) return <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> Loading…</div>;
+  useEffect(() => { load(); const timer = setInterval(load, 30000); return () => clearInterval(timer); }, [load]);
+  if (error && !data) return <div className="notice danger"><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>;
+  if (!data) return <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> {t('Loading…')}</div>;
   const s = data.summary;
   return (
     <div className="stack report">
-      <div className="card card-pad report-bar"><span className="live-dot" aria-hidden="true" /><span className="grow">Live. Updates every 30 seconds{data.at ? ` · last at ${new Date(data.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}.</span>
-        <button className="btn btn-sm" onClick={load}>Refresh</button></div>
+      <div className="card card-pad report-bar"><span className="live-dot" aria-hidden="true" /><span className="grow">{t('Live. Updates every 30 seconds{x}.', { x: data.at ? ` · ${t('last at {date}', { date: new Date(data.at).toLocaleTimeString(dateLang(), { hour: 'numeric', minute: '2-digit' }) })}` : '' })}</span>
+        <button className="btn btn-sm" onClick={load}>{t('Refresh')}</button></div>
       <div className="stats report-stats">
-        <Tile icon="phone" tone="green" value={`${s.active} of ${s.people}`} label="Calling right now" />
-        <Tile icon="target" tone="brand" value={count(s.calls)} label={`Calls today · ${s.connected} connected`} />
-        <Tile icon="alert" tone="rose" value={count(s.missed)} label="Missed callbacks" />
-        <Tile icon="check" tone="amber" value={count(s.lateTasks)} label="Overdue tasks" />
+        <Tile icon="phone" tone="green" value={t('{active} of {people}', { active: s.active, people: s.people })} label={t('Calling right now')} />
+        <Tile icon="target" tone="brand" value={count(s.calls)} label={t('Calls today · {connected} connected', { connected: s.connected })} />
+        <Tile icon="alert" tone="rose" value={count(s.missed)} label={t('Missed callbacks')} />
+        <Tile icon="check" tone="amber" value={count(s.lateTasks)} label={t('Overdue tasks')} />
       </div>
       <div className="live-grid">
         {data.people.map(p => {
           const [label, tone] = STATE[p.state];
           return (
             <div key={p.id} className={'card live-card ' + tone}>
-              <div className="live-top"><Avatar name={p.name} /><span className="grow"><strong>{p.name}{p.id === user.id ? ' (you)' : ''}</strong>
-                <small className={'live-state ' + tone}><i />{label}{p.lastCallAt ? ` · last call ${relativeTime(p.lastCallAt)}${p.lastLead ? ` with ${p.lastLead}` : ''}` : ' · no calls yet'}</small></span></div>
+              <div className="live-top"><Avatar name={p.name} /><span className="grow"><strong>{p.name}{p.id === user.id ? ' ' + t('(you)') : ''}</strong>
+                <small className={'live-state ' + tone}><i />{t(label)}{p.lastCallAt ? ` · ${t('last call {time}{x}', { time: relativeTime(p.lastCallAt), x: p.lastLead ? ` ${t('with {lastLead}', { lastLead: p.lastLead })}` : '' })}` : ' ' + t('· no calls yet')}</small></span></div>
               <div className="live-nums">
-                <span><b>{p.calls}{p.target ? <span className="of">/{p.target}</span> : ''}</b><small>{p.target ? `calls · ${Math.round((p.calls / p.target) * 100)}% of target` : 'calls today'}</small></span>
-                <span><b>{p.connected}</b><small>connected</small></span>
-                <span><b>{talk(p.talkSeconds)}</b><small>talk time</small></span>
+                <span><b>{p.calls}{p.target ? <span className="of">/{p.target}</span> : ''}</b><small>{p.target ? t('calls · {round}% of target', { round: Math.round((p.calls / p.target) * 100) }) : t('calls today')}</small></span>
+                <span><b>{p.connected}</b><small>{t('connected')}</small></span>
+                <span><b>{talk(p.talkSeconds, t)}</b><small>{t('talk time')}</small></span>
               </div>
               <div className="live-flags">
-                {p.missed > 0 && <span className="flag bad"><Icon name="alert" size={12} />{p.missed} missed callback{p.missed === 1 ? '' : 's'}</span>}
-                {p.lateTasks > 0 && <span className="flag bad"><Icon name="check" size={12} />{p.lateTasks} overdue task{p.lateTasks === 1 ? '' : 's'}</span>}
-                {p.dueLater > 0 && <span className="flag"><Icon name="clock" size={12} />{p.dueLater} more due today</span>}
-                {p.untouched > 0 && <span className="flag"><Icon name="phone" size={12} />{p.untouched} never called</span>}
-                {!p.missed && !p.lateTasks && !p.dueLater && !p.untouched && <span className="flag ok"><Icon name="check" size={12} />All caught up</span>}
+                {p.missed > 0 && <span className="flag bad"><Icon name="alert" size={12} />{t(p.missed === 1 ? '{missed} missed callback' : '{missed} missed callbacks', { missed: p.missed })}</span>}
+                {p.lateTasks > 0 && <span className="flag bad"><Icon name="check" size={12} />{t(p.lateTasks === 1 ? '{lateTasks} overdue task' : '{lateTasks} overdue tasks', { lateTasks: p.lateTasks })}</span>}
+                {p.dueLater > 0 && <span className="flag"><Icon name="clock" size={12} />{t('{dueLater} more due today', { dueLater: p.dueLater })}</span>}
+                {p.untouched > 0 && <span className="flag"><Icon name="phone" size={12} />{t('{untouched} never called', { untouched: p.untouched })}</span>}
+                {!p.missed && !p.lateTasks && !p.dueLater && !p.untouched && <span className="flag ok"><Icon name="check" size={12} />{t('All caught up')}</span>}
               </div>
             </div>
           );
@@ -332,6 +340,7 @@ export function LiveTab() {
 
 // ---------- projects and channel partners (real estate) ----------
 export function ProjectsTab({ range, setRange, person, who }) {
+  const t = useT();
   const { data, error } = useReport('projects', range, person);
   const s = data?.summary;
   const download = () => excel(fileName('projects', range, who), {
@@ -345,29 +354,29 @@ export function ProjectsTab({ range, setRange, person, who }) {
       <Loading data={data} error={error}>{data && (
         <div className="stack report">
           <div className="stats report-stats">
-            <Tile icon="users" tone="brand" value={count(s.leads)} label="New leads for a project" />
-            <Tile icon="calendar" tone="violet" value={count(s.visitsDone)} label={`Site visits done · ${count(s.visits)} booked`} />
-            <Tile icon="check" tone="green" value={count(s.bookings)} label={`Bookings · ${money(s.value, true)}`} />
-            <Tile icon="flame" tone="amber" value={s.visitsDone ? pct(Math.round((s.bookings / s.visitsDone) * 100)) : '–'} label="Visits that turned into bookings" />
-            <Tile icon="building" tone="blue" value={count(s.available)} label="Units available today" />
+            <Tile icon="users" tone="brand" value={count(s.leads)} label={t('New leads for a project')} />
+            <Tile icon="calendar" tone="violet" value={count(s.visitsDone)} label={t('Site visits done · {count} booked', { count: count(s.visits) })} />
+            <Tile icon="check" tone="green" value={count(s.bookings)} label={t('Bookings · {amount}', { amount: money(s.value, true) })} />
+            <Tile icon="flame" tone="amber" value={s.visitsDone ? pct(Math.round((s.bookings / s.visitsDone) * 100)) : '–'} label={t('Visits that turned into bookings')} />
+            <Tile icon="building" tone="blue" value={count(s.available)} label={t('Units available today')} />
           </div>
-          {data.projects.length === 0 ? <div className="card"><Empty icon="building" title="No projects yet">Add projects in <Link href="/inventory">Inventory</Link> and tag leads with the project they want.</Empty></div> : <>
-            <Card icon="chart" title="Bookings by project" hint="Value booked in this period." pad>
-              <HBars rows={data.projects.map(p => ({ label: p.name, value: p.value, note: `${p.bookings} booking${p.bookings === 1 ? '' : 's'}` }))} format={v => money(v, true)} />
+          {data.projects.length === 0 ? <div className="card"><Empty icon="building" title={t('No projects yet')}>{t.rich('Add projects in {link} and tag leads with the project they want.', { link: <Link href="/inventory">{t('Inventory')}</Link> })}</Empty></div> : <>
+            <Card icon="chart" title={t('Bookings by project')} hint={t('Value booked in this period.')} pad>
+              <HBars rows={data.projects.map(p => ({ label: p.name, value: p.value, note: t(p.bookings === 1 ? '{bookings} booking' : '{bookings} bookings', { bookings: p.bookings }) }))} format={v => money(v, true)} />
             </Card>
-            <Card icon="building" title="Each project" hint="Leads, visits and bookings are for this period; units are as of today.">
+            <Card icon="building" title={t('Each project')} hint={t('Leads, visits and bookings are for this period; units are as of today.')}>
               <div className="table-wrap flat"><table className="grid report-table static">
-                <thead><tr><th>Project</th><th className="num">Leads</th><th className="num">Visits</th><th className="num">Done</th><th className="num">Bookings</th><th className="num">Booked ₹</th><th className="num">Available</th><th className="num">Hold</th><th className="num">Booked</th><th className="num">Sold</th></tr></thead>
+                <thead><tr><th>{t('Project')}</th><th className="num">{t('Leads')}</th><th className="num">{t('Visits')}</th><th className="num">{t('Done')}</th><th className="num">{t('Bookings')}</th><th className="num">{t('Booked ₹')}</th><th className="num">{t('Available')}</th><th className="num">{t('Hold~status')}</th><th className="num">{t('Booked')}</th><th className="num">{t('Sold')}</th></tr></thead>
                 <tbody>{data.projects.map(p => (
                   <tr key={p.id}><td>{p.name}</td><td className="num">{p.leads}</td><td className="num">{p.visits}</td><td className="num">{p.visitsDone}</td><td className="num">{p.bookings}</td><td className="num">{money(p.value, true)}</td>
                     <td className="num">{p.units.available ?? 0}</td><td className="num">{p.units.hold ?? 0}</td><td className="num">{p.units.booked ?? 0}</td><td className="num">{p.units.sold ?? 0}</td></tr>
                 ))}</tbody></table></div>
             </Card>
           </>}
-          <Card icon="briefcase" title="Channel partners" hint="Partners with leads, visits or bookings in this period.">
-            {data.partners.length === 0 ? <p className="hint card-pad" style={{ margin: 0 }}>No partner activity in this period.</p> : (
+          <Card icon="briefcase" title={t('Channel partners')} hint={t('Partners with leads, visits or bookings in this period.')}>
+            {data.partners.length === 0 ? <p className="hint card-pad" style={{ margin: 0 }}>{t('No partner activity in this period.')}</p> : (
               <div className="table-wrap flat"><table className="grid report-table static">
-                <thead><tr><th>Partner</th><th className="num">Leads</th><th className="num">Visits done</th><th className="num">Bookings</th><th className="num">Booked ₹</th><th className="num">Commission</th></tr></thead>
+                <thead><tr><th>{t('Partner')}</th><th className="num">{t('Leads')}</th><th className="num">{t('Visits done')}</th><th className="num">{t('Bookings')}</th><th className="num">{t('Booked ₹')}</th><th className="num">{t('Commission')}</th></tr></thead>
                 <tbody>{data.partners.map(p => <tr key={p.id}><td>{p.name}{p.firm ? <small className="hint"> · {p.firm}</small> : null}</td><td className="num">{p.leads}</td><td className="num">{p.visitsDone}</td><td className="num">{p.bookings}</td><td className="num">{money(p.value, true)}</td><td className="num">{money(p.commission, true)}</td></tr>)}</tbody>
               </table></div>
             )}

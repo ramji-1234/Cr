@@ -1,6 +1,7 @@
+import { titleIn } from '@/lib/i18n/server';
 import Calling from './calling';
 
-export const metadata = { title: 'Call queue · TAG CRM' };
+export const generateMetadata = titleIn('Call queue');
 
 export default async function Page({ searchParams }) {
   const { view } = await searchParams;

@@ -1,9 +1,9 @@
 import { tokenIsLive } from '@/lib/tokens';
-import { dictFor, pageLang, serverT } from '@/lib/i18n/server';
+import { dictFor, pageLang, serverT, titleIn } from '@/lib/i18n/server';
 import AuthForm from '../auth-form';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Choose a new password · TAG CRM', robots: { index: false } };
+export const generateMetadata = titleIn('Choose a new password', { robots: { index: false } });
 
 export default async function Reset({ searchParams }) {
   const { token } = await searchParams;

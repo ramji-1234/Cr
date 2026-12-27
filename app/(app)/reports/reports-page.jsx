@@ -1,13 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { api, leadsOthers, useSession } from '../../components/ui';
+import { api, leadsOthers, useSession, useT } from '../../components/ui';
 import { SalesTab } from './reports';
 import { CallsTab, LeadsTab, LiveTab, PipelineTab, ProjectsTab, PRESETS } from './tabs';
 import { setupOf } from '@/lib/industries';
 
 // Reports: one page, several tabs. Owners and admins pick the whole team or one person; everyone else sees only their own.
 export default function Reports() {
+  const t = useT();
   const user = useSession();
   const admin = leadsOthers(user);
   const router = useRouter();
@@ -31,21 +32,21 @@ export default function Reports() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Sales</div>
-          <h1>Reports</h1>
-          <p>{admin ? (tab === 'live' ? 'Your team right now.' : person === 'all' ? (user.role === 'manager' ? 'Your team. Callers see only their own numbers.' : 'The whole team. Teammates see only their own numbers.') : `${who ?? 'One person'}’s numbers.`) : 'Your own numbers. Only you and your admins can see them.'}</p>
+          <div className="eyebrow">{t('Sales')}</div>
+          <h1>{t('Reports')}</h1>
+          <p>{admin ? (tab === 'live' ? t('Your team right now.') : person === 'all' ? (user.role === 'manager' ? t('Your team. Callers see only their own numbers.') : t('The whole team. Teammates see only their own numbers.')) : t('{who}’s numbers.', { who: who ?? t('One person') })) : t('Your own numbers. Only you and your admins can see them.')}</p>
         </div>
         {admin && team.length > 1 && tab !== 'live' && (
           <div className="row-gap report-actions">
-            <select className="select" value={person} onChange={e => setPerson(e.target.value)} aria-label="Whose report">
-              <option value="all">Whole team</option>
-              {team.map(t => <option key={t.id} value={t.id}>{t.name}{t.id === user.id ? ' (you)' : ''}</option>)}
+            <select className="select" value={person} onChange={e => setPerson(e.target.value)} aria-label={t('Whose report')}>
+              <option value="all">{t('Whole team')}</option>
+              {team.map(x => <option key={x.id} value={x.id}>{x.name}{x.id === user.id ? ' ' + t('(you)') : ''}</option>)}
             </select>
           </div>
         )}
       </div>
-      <div className="report-tabs" role="tablist" aria-label="Report">
-        {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{label}</button>)}
+      <div className="report-tabs" role="tablist" aria-label={t('Report')}>
+        {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => go(id)}>{t(label)}</button>)}
       </div>
       {tab === 'sales' && <SalesTab person={person} setPerson={setPerson} team={team} />}
       {tab === 'calls' && <CallsTab {...ranged} />}

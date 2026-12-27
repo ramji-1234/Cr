@@ -5,13 +5,16 @@ import { billingOf, dealFor } from '@/lib/after-sale';
 import { isId } from '@/lib/sales';
 import { ReceiptSheet } from '../../../components/doc-sheet';
 import PrintBar from '../../../components/print-bar';
+import { guestDict, pageLang, serverT, titleIn } from '@/lib/i18n/server';
+import { I18nProvider } from '@/app/components/ui';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Receipt · TAG CRM', robots: { index: false } };
+export const generateMetadata = titleIn('Receipt', { robots: { index: false } });
 
 export default async function PrintReceipt({ params }) {
   const user = await currentUser();
   if (!user) redirect('/login');
+  const lang = await pageLang(user), t = serverT(lang);
   const { id } = await params;
   if (!isId(id)) notFound();
   const { rows: [p] } = await query(
@@ -26,8 +29,8 @@ export default async function PrintReceipt({ params }) {
   const customerName = deal.accountName || deal.leadName || deal.title;
   return (
     <main className="print-page">
-      <PrintBar back={`/deals/${deal.id}?tab=payments`}>Receipt {p.receiptNumber}</PrintBar>
-      <ReceiptSheet payment={{ ...p, customerName }} deal={deal} billing={billing} logoUrl={billing.hasLogo ? `/api/company/logo?v=${new Date(billing.logoAt).getTime()}` : null} />
+      <I18nProvider lang={lang} dict={guestDict(lang)}><PrintBar back={`/deals/${deal.id}?tab=payments`}>{t('Receipt {receiptNumber}', { receiptNumber: p.receiptNumber })}</PrintBar></I18nProvider>
+      <ReceiptSheet t={t} lang={lang} payment={{ ...p, customerName }} deal={deal} billing={billing} logoUrl={billing.hasLogo ? `/api/company/logo?v=${new Date(billing.logoAt).getTime()}` : null} />
     </main>
   );
 }

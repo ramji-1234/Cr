@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { setupOf } from '@/lib/industries';
 import Icon from '../components/icons';
-import { Avatar, Modal, api, useSession, useToast } from '../components/ui';
+import { Avatar, Modal, api, useSession, useToast, useT } from '../components/ui';
 
 // WhatsApp sharing of a property: a greeting message with the highlights and a link to the
 // property page (brochure, photos, location). Each share is tied to the lead it went to.
@@ -71,19 +71,21 @@ export function buildListMessage({ picks, name, user, phone, url }) {
 }
 
 function StarButton({ on, name, onClick }) {
+  const t = useT();
   return (
     <button type="button" className={'star-btn' + (on ? ' on' : '')} aria-pressed={on} onClick={onClick}
-      aria-label={`Recommend ${name}`} title={on ? 'Recommended. Tap to remove the star.' : 'Mark as recommended'}>
-      <Icon name="star" size={18} /><span>{on ? 'Recommended' : 'Recommend'}</span>
+      aria-label={t('Recommend {name}', { name })} title={on ? t('Recommended. Tap to remove the star.') : t('Mark as recommended')}>
+      <Icon name="star" size={18} /><span>{on ? t('Recommended') : t('Recommend')}</span>
     </button>
   );
 }
 
 // WhatsApp-style preview: *bold* becomes bold, links are highlighted.
 function Bubble({ text }) {
+  const t = useT();
   const parts = text.split(/(\*[^*\n]+\*|https?:\/\/\S+)/g);
   return (
-    <div className="wa-bubble" aria-label="Message preview">
+    <div className="wa-bubble" aria-label={t('Message preview')}>
       {parts.map((p, i) => (p.startsWith('*') && p.endsWith('*') && p.length > 2 ? <b key={i}>{p.slice(1, -1)}</b>
         : /^https?:\/\//.test(p) ? <span key={i} className="wa-link">{p}</span> : p))}
     </div>
@@ -92,6 +94,7 @@ function Bubble({ text }) {
 
 // property: send this one. chosen: send these together. Neither: choose here first.
 export default function ShareDialog({ property: givenProperty, chosen, lead: givenLead, onClose, onSent }) {
+  const t = useT();
   const user = useSession();
   const toast = useToast();
   const T = setupOf(user).terms;
@@ -160,14 +163,14 @@ export default function ShareDialog({ property: givenProperty, chosen, lead: giv
   const drop = id => change(picks.filter(p => p.property.id !== id));
   function toggle(p) {
     if (picks.some(x => x.property.id === p.id)) drop(p.id);
-    else if (picks.length >= MAX_TOGETHER) toast(`You can send up to ${MAX_TOGETHER} together.`, true);
+    else if (picks.length >= MAX_TOGETHER) toast(t('You can send up to {MAXTOGETHER} together.', { MAXTOGETHER: MAX_TOGETHER }), true);
     else change([...picks, { property: p, star: false }]);
   }
   const listed = (properties ?? []).filter(p => !find.trim() || [p.name, p.kind, p.location, p.price].join(' ').toLowerCase().includes(find.trim().toLowerCase()));
 
   function sent() {
     api(`/api/shares/${share.id}`, { method: 'PATCH', body: {} }).catch(() => {});
-    toast(`Shared ${many ? `${picks.length} ${T.items}` : property.name}${name ? ' with ' + name : ''}`);
+    toast(t('Shared {name}{n}', { name: many ? `${picks.length} ${t(T.items)}` : property.name, n: name ? ` ${t('with {name}', { name })}` : '' }));
     onSent?.();
     onClose();
   }
@@ -181,27 +184,27 @@ export default function ShareDialog({ property: givenProperty, chosen, lead: giv
       await navigator.share({ files: [file], text: message });
       sent();
     } catch (e) {
-      if (e?.name !== 'AbortError') toast(e.message || 'Sharing did not work on this device.', true);
+      if (e?.name !== 'AbortError') toast(t.msg(e.message) || t('Sharing did not work on this device.'), true);
     } finally { setBusy(false); }
   }
 
   return (
-    <Modal title={choosing || !property ? `Send ${T.items}` : many ? `Send ${picks.length} ${T.items} together` : `Share ${property.name}`} onClose={onClose} wide>
+    <Modal title={choosing || !property ? t('Send {items}', { items: t(T.items) }) : many ? t('Send {n} {items} together', { n: picks.length, items: t(T.items) }) : t('Share {name}', { name: property.name })} onClose={onClose} wide>
       {choosing || !property ? (
         <div className="share-step">
-          <p className="hint">Tick one or more {T.items} to send{givenLead ? ` to ${givenLead.name}` : ''}. Star the ones you recommend most.</p>
-          {properties?.length > 6 && <input className="input" value={find} onChange={e => setFind(e.target.value)} placeholder={`Search ${T.items}`} aria-label={`Search ${T.items}`} />}
+          <p className="hint">{t('Tick one or more {items} to send{x}. Star the ones you recommend most.', { items: t(T.items), x: givenLead ? ` ${t('to {name}', { name: givenLead.name })}` : '' })}</p>
+          {properties?.length > 6 && <input className="input" value={find} onChange={e => setFind(e.target.value)} placeholder={t('Search {items}', { items: t(T.items) })} aria-label={t('Search {items}', { items: t(T.items) })} />}
           {properties === null ? <span className="spinner" /> : properties.length === 0 ? (
-            <p className="hint">No {setupOf(user).terms.items} yet. Add them on the <a href="/brochures">{setupOf(user).terms.catalog}</a> page first.</p>
+            <p className="hint">{t.rich('No {items} yet. Add them on the {link} page first.', { items: t(setupOf(user).terms.items), link: <a href="/brochures">{t(setupOf(user).terms.catalog)}</a> })}</p>
           ) : (
             <div className="pick-list">
-              {listed.length === 0 && <p className="hint">Nothing matches.</p>}
+              {listed.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}
               {listed.map(p => { const picked = picks.find(x => x.property.id === p.id); return (
                 <div key={p.id} className={'pick-row' + (picked ? ' on' : '')}>
                 <button type="button" className="pick" role="checkbox" aria-checked={Boolean(picked)} onClick={() => toggle(p)}>
                   <span className="tick">{picked && <Icon name="check" size={14} />}</span>
                   {p.coverId ? <img src={`/api/files/${p.coverId}`} alt="" /> : <span className="ph"><Icon name="building" /></span>}
-                  <span className="grow"><strong>{p.name}</strong><small>{[p.kind, p.location, p.price].filter(Boolean).join(' · ') || 'No details yet'}</small></span>
+                  <span className="grow"><strong>{p.name}</strong><small>{[p.kind, p.location, p.price].filter(Boolean).join(' · ') || t('No details yet')}</small></span>
                 </button>
                 {picked && picks.length > 1 && <StarButton on={picked.star} name={p.name} onClick={() => star(p.id)} />}
                 </div>
@@ -210,8 +213,8 @@ export default function ShareDialog({ property: givenProperty, chosen, lead: giv
           )}
           {properties?.length > 0 && (
             <div className="pick-foot">
-              <span className="grow" aria-live="polite">{picks.length ? `${picks.length} chosen` : 'None chosen yet'}</span>
-              <button type="button" className="btn btn-primary btn-lg" disabled={!picks.length} onClick={() => setChoosing(false)}>Next<Icon name="arrow" /></button>
+              <span className="grow" aria-live="polite">{picks.length ? t('{n} chosen', { n: picks.length }) : t('None chosen yet')}</span>
+              <button type="button" className="btn btn-primary btn-lg" disabled={!picks.length} onClick={() => setChoosing(false)}>{t('Next')}<Icon name="arrow" /></button>
             </div>
           )}
         </div>
@@ -219,30 +222,30 @@ export default function ShareDialog({ property: givenProperty, chosen, lead: giv
         <div className="share-grid">
           <div className="share-left">
             {many && (
-              <ul className="together" aria-label={`Chosen ${T.items}`}>
+              <ul className="together" aria-label={t('Chosen {items}', { items: t(T.items) })}>
                 {picks.map(({ property: p, star: on }) => (
                   <li key={p.id}>
                     <span className="grow"><strong>{p.name}</strong><small>{[p.location, p.price].filter(Boolean).join(' · ')}</small></span>
                     <StarButton on={on} name={p.name} onClick={() => star(p.id)} />
-                    <button type="button" className="icon-btn dark" onClick={() => drop(p.id)} aria-label={`Take out ${p.name}`} title="Take out"><Icon name="x" size={16} /></button>
+                    <button type="button" className="icon-btn dark" onClick={() => drop(p.id)} aria-label={t('Take out {name}', { name: p.name })} title={t('Take out')}><Icon name="x" size={16} /></button>
                   </li>
                 ))}
               </ul>
             )}
             {!givenLead && (
               <>
-                <div className="segmented small" role="tablist" aria-label="Send to">
-                  <button role="tab" aria-selected={mode === 'lead'} className={mode === 'lead' ? 'on' : ''} onClick={() => setMode('lead')}>A lead</button>
-                  <button role="tab" aria-selected={mode === 'number'} className={mode === 'number' ? 'on' : ''} onClick={() => setMode('number')}>A number</button>
-                  <button role="tab" aria-selected={mode === 'any'} className={mode === 'any' ? 'on' : ''} onClick={() => setMode('any')}>Pick in WhatsApp</button>
+                <div className="segmented small" role="tablist" aria-label={t('Send to')}>
+                  <button role="tab" aria-selected={mode === 'lead'} className={mode === 'lead' ? 'on' : ''} onClick={() => setMode('lead')}>{t('A lead')}</button>
+                  <button role="tab" aria-selected={mode === 'number'} className={mode === 'number' ? 'on' : ''} onClick={() => setMode('number')}>{t('A number')}</button>
+                  <button role="tab" aria-selected={mode === 'any'} className={mode === 'any' ? 'on' : ''} onClick={() => setMode('any')}>{t('Pick in WhatsApp')}</button>
                 </div>
                 {mode === 'lead' && (lead ? (
-                  <div className="chosen"><Avatar name={lead.name} /><span className="grow"><strong>{lead.name}</strong><small>{lead.phone}</small></span><button className="btn btn-sm btn-ghost" onClick={() => { setLead(null); setEdited(false); }}>Change</button></div>
+                  <div className="chosen"><Avatar name={lead.name} /><span className="grow"><strong>{lead.name}</strong><small>{lead.phone}</small></span><button className="btn btn-sm btn-ghost" onClick={() => { setLead(null); setEdited(false); }}>{t('Change')}</button></div>
                 ) : (
                   <>
-                    <input className="input" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search a lead by name or number" aria-label="Search leads" autoFocus />
+                    <input className="input" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('Search a lead by name or number')} aria-label={t('Search leads')} autoFocus />
                     <div className="pick-list small">
-                      {leads === null ? <span className="spinner" /> : matches.length === 0 ? <p className="hint">No leads found.</p> : matches.map(l => (
+                      {leads === null ? <span className="spinner" /> : matches.length === 0 ? <p className="hint">{t('No leads found.')}</p> : matches.map(l => (
                         <button key={l.id} className="pick" onClick={() => { setLead(l); setEdited(false); }}>
                           <Avatar name={l.name} /><span className="grow"><strong>{l.name}</strong><small>{l.phone}</small></span>
                         </button>
@@ -250,36 +253,36 @@ export default function ShareDialog({ property: givenProperty, chosen, lead: giv
                     </div>
                   </>
                 ))}
-                {mode === 'number' && <input className="input" value={number} onChange={e => setNumber(e.target.value)} placeholder="WhatsApp number, e.g. 98765 43210" inputMode="tel" aria-label="WhatsApp number" autoFocus />}
-                {mode === 'any' && <p className="hint">WhatsApp will open and you choose the chat. Use this for groups or contacts not in TAG CRM.</p>}
+                {mode === 'number' && <input className="input" value={number} onChange={e => setNumber(e.target.value)} placeholder={t('WhatsApp number, e.g. 98765 43210')} inputMode="tel" aria-label={t('WhatsApp number')} autoFocus />}
+                {mode === 'any' && <p className="hint">{t('WhatsApp will open and you choose the chat. Use this for groups or contacts not in TAG CRM.')}</p>}
               </>
             )}
-            {givenLead && <div className="chosen"><Avatar name={givenLead.name} /><span className="grow"><strong>{givenLead.name}</strong><small>{givenLead.phone}</small></span>{!givenProperty && <button className="btn btn-sm btn-ghost" onClick={() => { change(picks); setChoosing(true); }}>Change {T.items}</button>}</div>}
+            {givenLead && <div className="chosen"><Avatar name={givenLead.name} /><span className="grow"><strong>{givenLead.name}</strong><small>{givenLead.phone}</small></span>{!givenProperty && <button className="btn btn-sm btn-ghost" onClick={() => { change(picks); setChoosing(true); }}>{t('Change {items}', { items: t(T.items) })}</button>}</div>}
 
-            <label className="label" htmlFor="my-phone" style={{ marginTop: 14 }}>Your number on the message</label>
-            <input id="my-phone" className="input" value={phone} onChange={e => { setPhone(e.target.value); setEdited(false); }} onBlur={savePhone} placeholder="Optional, e.g. +91 98765 43210" inputMode="tel" />
-            <p className="hint" style={{ marginTop: 6 }}>{setupOf(user).terms.Person}s can call or WhatsApp you from the page you share.</p>
+            <label className="label" htmlFor="my-phone" style={{ marginTop: 14 }}>{t('Your number on the message')}</label>
+            <input id="my-phone" className="input" value={phone} onChange={e => { setPhone(e.target.value); setEdited(false); }} onBlur={savePhone} placeholder={t('Optional, e.g. +91 98765 43210')} inputMode="tel" />
+            <p className="hint" style={{ marginTop: 6 }}>{t('{Person}s can call or WhatsApp you from the page you share.', { Person: t(setupOf(user).terms.Person) })}</p>
           </div>
 
           <div className="share-right">
             <div className="row-between">
-              <span className="label" style={{ margin: 0 }}>Message</span>
-              {share && <button className="link-btn" onClick={() => setEditing(e => !e)}>{editing ? 'Preview' : 'Edit message'}</button>}
+              <span className="label" style={{ margin: 0 }}>{t('Message')}</span>
+              {share && <button className="link-btn" onClick={() => setEditing(e => !e)}>{editing ? t('Preview') : t('Edit message')}</button>}
             </div>
-            {!ready ? <div className="wa-empty">Choose who to send it to, and the message appears here.</div>
+            {!ready ? <div className="wa-empty">{t('Choose who to send it to, and the message appears here.')}</div>
               : !share ? <div className="wa-empty"><span className="spinner" /></div>
-                : editing ? <textarea className="textarea wa-edit" rows={14} value={message} onChange={e => { setMessage(e.target.value); setEdited(true); }} aria-label="Edit message" />
+                : editing ? <textarea className="textarea wa-edit" rows={14} value={message} onChange={e => { setMessage(e.target.value); setEdited(true); }} aria-label={t('Edit message')} />
                   : <div className="wa-chat"><Bubble text={message} /></div>}
             <div className="share-actions">
               <a className={'btn btn-wa btn-lg' + (share ? '' : ' disabled')} aria-disabled={!share} href={share ? waLink(recipientPhone, message) : undefined}
                 target="_blank" rel="noopener noreferrer" onClick={e => { if (!share) e.preventDefault(); else sent(); }}>
-                <Icon name="whatsapp" />Send on WhatsApp
+                <Icon name="whatsapp" />{t('Send on WhatsApp')}
               </a>
               {canShareFile && !many && property.brochures.length > 0 && (
-                <button className="btn btn-lg" disabled={!share || busy} onClick={sendFile}>{busy ? <span className="spinner" /> : <Icon name="file" />}Send PDF too</button>
+                <button className="btn btn-lg" disabled={!share || busy} onClick={sendFile}>{busy ? <span className="spinner" /> : <Icon name="file" />}{t('Send PDF too')}</button>
               )}
-              <button className="btn btn-lg" disabled={!share} onClick={() => navigator.clipboard?.writeText(message).then(() => { toast('Message copied'); if (many) api(`/api/shares/${share.id}`, { method: 'PATCH', body: {} }).then(() => onSent?.()).catch(() => {}); })}><Icon name="copy" />Copy</button>
-              {share && <a className="btn btn-lg btn-ghost" href={share.url} target="_blank" rel="noopener noreferrer"><Icon name="eye" />See page</a>}
+              <button className="btn btn-lg" disabled={!share} onClick={() => navigator.clipboard?.writeText(message).then(() => { toast(t('Message copied')); if (many) api(`/api/shares/${share.id}`, { method: 'PATCH', body: {} }).then(() => onSent?.()).catch(() => {}); })}><Icon name="copy" />{t('Copy')}</button>
+              {share && <a className="btn btn-lg btn-ghost" href={share.url} target="_blank" rel="noopener noreferrer"><Icon name="eye" />{t('See page')}</a>}
             </div>
           </div>
         </div>

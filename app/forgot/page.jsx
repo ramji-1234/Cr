@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
-import { dictFor, pageLang, serverT } from '@/lib/i18n/server';
+import { dictFor, pageLang, serverT, titleIn } from '@/lib/i18n/server';
 import AuthForm from '../auth-form';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Forgot password · TAG CRM' };
+export const generateMetadata = titleIn('Forgot password');
 
 export default async function Forgot() {
   if (await currentUser()) redirect('/');

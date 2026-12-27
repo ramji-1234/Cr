@@ -1,12 +1,13 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../components/icons';
-import { Empty, Modal, api, isAdmin, useSession, useToast } from '../../components/ui';
+import { Empty, Modal, api, isAdmin, useSession, useToast, useT } from '../../components/ui';
 import { nameFromFile, readBrochure, shrinkImage, sizeText, uploadFile } from '../../components/media';
 import ShareDialog, { MAX_TOGETHER } from '../share';
 import { setupOf } from '@/lib/industries';
+import { dateLang } from '@/lib/i18n/languages';
 
-const dateText = iso => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateText = iso => new Date(iso).toLocaleDateString(dateLang('en-IN'), { day: 'numeric', month: 'short', year: 'numeric' });
 const toDate = iso => (iso ? new Date(iso).toLocaleDateString('en-CA') : '');
 const endOfDay = value => (value ? new Date(value + 'T23:59:59').toISOString() : null);
 const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
@@ -21,6 +22,7 @@ async function understand(file) {
 }
 
 export default function Brochures() {
+  const t = useT();
   const user = useSession();
   const T = setupOf(user).terms;
   const toast = useToast();
@@ -46,7 +48,7 @@ export default function Brochures() {
   const picked = chosen.map(id => items?.find(p => p.id === id)).filter(p => p && !p.expired);
   function tick(p) {
     if (chosen.includes(p.id)) setChosen(chosen.filter(id => id !== p.id));
-    else if (picked.length >= MAX_TOGETHER) toast(`You can send up to ${MAX_TOGETHER} together.`, true);
+    else if (picked.length >= MAX_TOGETHER) toast(t('You can send up to {MAXTOGETHER} together.', { MAXTOGETHER: MAX_TOGETHER }), true);
     else setChosen([...picked.map(x => x.id), p.id]);
   }
 
@@ -61,8 +63,8 @@ export default function Brochures() {
   // Many brochures at once: one property per PDF, details read from the brochure, first page as cover.
   async function bulk(files) {
     const pdfs = [...files].filter(isPdf);
-    if (!pdfs.length) { toast(`Choose PDF brochures. Add photos inside a ${T.item}.`, true); return; }
-    if (!canWork) { toast('Your plan has ended. Renew to add brochures.', true); return; }
+    if (!pdfs.length) { toast(t('Choose PDF brochures. Add photos inside a {item}.', { item: t(T.item) }), true); return; }
+    if (!canWork) { toast(t('Your plan has ended. Renew to add brochures.'), true); return; }
     const jobs = pdfs.map((f, i) => ({ key: Date.now() + '-' + i, name: nameFromFile(f.name), file: f, state: 'waiting', progress: 0 }));
     setQueue(q => [...q.filter(j => j.state !== 'done'), ...jobs]);
     const set = (key, patch) => setQueue(q => q.map(j => (j.key === key ? { ...j, ...patch } : j)));
@@ -90,7 +92,7 @@ export default function Brochures() {
   // Brochures for a property that's already in the library.
   async function attach(property, files) {
     const pdfs = [...files].filter(isPdf);
-    if (!pdfs.length) { toast('Brochures must be PDF files.', true); return false; }
+    if (!pdfs.length) { toast(t('Brochures must be PDF files.'), true); return false; }
     let done = 0;
     for (const f of pdfs) {
       try {
@@ -100,7 +102,7 @@ export default function Brochures() {
       } catch (e) { toast(e.message, true); }
     }
     await load();
-    if (done) toast(`${done} brochure${done === 1 ? '' : 's'} added to ${property.name}`);
+    if (done) toast(t(done === 1 ? '{done} brochure added to {name}' : '{done} brochures added to {name}', { done, name: property.name }));
     return done > 0;
   }
 
@@ -108,7 +110,7 @@ export default function Brochures() {
     try {
       await api(`/api/properties/${p.id}`, { method: 'DELETE' });
       setItems(list => list.filter(x => x.id !== p.id));
-      toast(`${p.name} deleted`);
+      toast(t('{name} deleted', { name: p.name }));
     } catch (e) { toast(e.message, true); }
     setRemoving(null);
   }
@@ -120,24 +122,24 @@ export default function Brochures() {
       onDrop={e => { e.preventDefault(); setDragging(false); if (!editing) bulk(e.dataTransfer.files); }}>
       <div className="page-head">
         <div>
-          <div className="eyebrow">{T.Item} library</div>
-          <h1>{T.catalog}</h1>
-          <p className="sub">Keep every {T.item}’s brochures, photos, highlights{T.places ? ' and location' : ' and price'} in one place, and send it all in one link.</p>
+          <div className="eyebrow">{t('{Item} library', { Item: t(T.Item) })}</div>
+          <h1>{t(T.catalog)}</h1>
+          <p className="sub">{t(T.places ? 'Keep every {item}’s brochures, photos, highlights and location in one place, and send it all in one link.' : 'Keep every {item}’s brochures, photos, highlights and price in one place, and send it all in one link.', { item: t(T.item) })}</p>
         </div>
         <div className="head-actions">
-          <button className="btn btn-lg" disabled={!canWork || items === null} onClick={() => setAdding(true)}><Icon name="file" />Add brochure</button>
-          <button className="btn btn-primary btn-lg" disabled={!canWork} onClick={() => setEditing({})}><Icon name="plus" />Add {T.item}</button>
+          <button className="btn btn-lg" disabled={!canWork || items === null} onClick={() => setAdding(true)}><Icon name="file" />{t('Add brochure')}</button>
+          <button className="btn btn-primary btn-lg" disabled={!canWork} onClick={() => setEditing({})}><Icon name="plus" />{t('Add {item}', { item: t(T.item) })}</button>
           <input ref={bulkInput} type="file" accept="application/pdf,.pdf" multiple hidden onChange={e => { bulk(e.target.files); e.target.value = ''; }} />
         </div>
       </div>
 
       {queue.length > 0 && (
         <div className="card upload-queue" role="status" aria-live="polite">
-          <div className="section-title"><Icon name="upload" size={14} />Adding {queue.length} brochure{queue.length === 1 ? '' : 's'}</div>
+          <div className="section-title"><Icon name="upload" size={14} />{t(queue.length === 1 ? 'Adding {n} brochure' : 'Adding {n} brochures', { n: queue.length })}</div>
           {queue.map(j => (
             <div key={j.key} className={'q-row ' + j.state}>
               <Icon name={j.state === 'done' ? 'check' : j.state === 'error' ? 'alert' : 'file'} size={16} />
-              <span className="grow"><strong>{j.name}</strong><small>{j.state === 'waiting' ? 'Waiting…' : j.state === 'reading' ? 'Ask TAG is reading the brochure…' : j.state === 'uploading' ? `Uploading ${Math.round(j.progress * 100)}%` : j.state === 'done' ? 'Added' : j.error}</small></span>
+              <span className="grow"><strong>{j.name}</strong><small>{j.state === 'waiting' ? t('Waiting…') : j.state === 'reading' ? t('Ask TAG is reading the brochure…') : j.state === 'uploading' ? t('Uploading {round}%', { round: Math.round(j.progress * 100) }) : j.state === 'done' ? t('Added') : t.msg(j.error)}</small></span>
               {(j.state === 'uploading' || j.state === 'reading') && <span className="bar"><span style={{ width: `${Math.max(6, j.progress * 100)}%` }} /></span>}
             </div>
           ))}
@@ -146,43 +148,43 @@ export default function Brochures() {
 
       <div className="lib-tools">
         <div className="segmented">
-          <button className={filter === 'active' ? 'on' : ''} onClick={() => setFilter('active')}>Available <span className="count">{counts.active}</span></button>
-          <button className={filter === 'expired' ? 'on' : ''} onClick={() => setFilter('expired')}>Ended <span className="count">{counts.expired}</span></button>
-          <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>All</button>
+          <button className={filter === 'active' ? 'on' : ''} onClick={() => setFilter('active')}>{t.rich('Available {active}', { active: <span className="count">{counts.active}</span> })}</button>
+          <button className={filter === 'expired' ? 'on' : ''} onClick={() => setFilter('expired')}>{t.rich('Ended {expired}', { expired: <span className="count">{counts.expired}</span> })}</button>
+          <button className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>{t('All')}</button>
         </div>
-        <div className="search lib-search"><Icon name="search" size={16} /><input className="input" value={search} onChange={e => setSearch(e.target.value)} placeholder={T.places ? 'Search name, location, BHK, price…' : 'Search name, type, price, highlights…'} aria-label={`Search ${T.items}`} /></div>
+        <div className="search lib-search"><Icon name="search" size={16} /><input className="input" value={search} onChange={e => setSearch(e.target.value)} placeholder={T.places ? t('Search name, location, BHK, price…') : t('Search name, type, price, highlights…')} aria-label={t('Search {items}', { items: t(T.items) })} /></div>
       </div>
 
       {picked.length > 0 ? (
         <div className="bulk-bar send-bar">
-          <strong aria-live="polite">{picked.length} {picked.length === 1 ? T.item : T.items} chosen</strong>
+          <strong aria-live="polite">{t('{n} {item} chosen', { n: picked.length, item: t(picked.length === 1 ? T.item : T.items) })}</strong>
           <span className="grow" />
-          <button className="btn btn-wa" onClick={() => setTogether(true)}><Icon name="whatsapp" />{picked.length === 1 ? 'Send it' : 'Send together'}</button>
-          <button className="btn" onClick={() => setChosen([])}>Clear</button>
+          <button className="btn btn-wa" onClick={() => setTogether(true)}><Icon name="whatsapp" />{picked.length === 1 ? t('Send it') : t('Send together')}</button>
+          <button className="btn" onClick={() => setChosen([])}>{t('Clear')}</button>
         </div>
-      ) : canWork && counts.active > 1 && <p className="hint send-tip">Tick two or more {T.items} to send them together in one link.</p>}
+      ) : canWork && counts.active > 1 && <p className="hint send-tip">{t('Tick two or more {items} to send them together in one link.', { items: t(T.items) })}</p>}
 
       {items === null ? <div className="lib-grid">{[0, 1, 2].map(i => <div key={i} className="card prop-card skeleton" />)}</div>
         : shown.length === 0 ? (
           items.length === 0 ? (
             <button className={'card drop-big' + (dragging ? ' over' : '')} onClick={() => canWork && bulkInput.current?.click()}>
               <span className="drop-ic"><Icon name={T.places ? 'building' : 'file'} /></span>
-              <strong>Drop your {T.places ? 'project' : T.item} brochures here</strong>
-              <span>Add as many PDFs as you like. Ask TAG reads each one, fills in the {T.places ? 'BHK' : 'type'}, price and highlights, and uses the first page as the cover.</span>
-              <span className="btn btn-primary">Choose brochures</span>
+              <strong>{t('Drop your {item} brochures here', { item: t(T.places) ? 'project' : T.item })}</strong>
+              <span>{t(T.places ? 'Add as many PDFs as you like. Ask TAG reads each one, fills in the BHK, price and highlights, and uses the first page as the cover.' : 'Add as many PDFs as you like. Ask TAG reads each one, fills in the type, price and highlights, and uses the first page as the cover.')}</span>
+              <span className="btn btn-primary">{t('Choose brochures')}</span>
             </button>
-          ) : <Empty icon="search" title="Nothing matches">Try another word, or look under {filter === 'active' ? 'Ended' : 'Available'}.</Empty>
+          ) : <Empty icon="search" title={t('Nothing matches')}>{t(filter === 'active' ? 'Try another word, or look under Ended.' : 'Try another word, or look under Available.')}</Empty>
         ) : (
           <div className="lib-grid">
             {shown.map(p => (
               <article key={p.id} className={'card prop-card rise' + (p.expired ? ' ended' : '') + (chosen.includes(p.id) ? ' chosen-card' : '')}>
                 <div className="prop-cover">
-                  {p.coverId ? <img src={`/api/files/${p.coverId}`} alt={'Cover of ' + p.name} loading="lazy" /> : <span className="ph"><Icon name="building" /></span>}
-                  <span className={'keep-tag' + (p.expired ? ' ended' : '')}>{p.expired ? 'Ended' : p.keepUntil ? `Until ${dateText(p.keepUntil)}` : 'Long term'}</span>
+                  {p.coverId ? <img src={`/api/files/${p.coverId}`} alt={t('Cover of {name}', { name: p.name })} loading="lazy" /> : <span className="ph"><Icon name="building" /></span>}
+                  <span className={'keep-tag' + (p.expired ? ' ended' : '')}>{p.expired ? t('Ended') : p.keepUntil ? t('Until {date}', { date: dateText(p.keepUntil) }) : t('Long term')}</span>
                 </div>
                 {!p.expired && canWork && (
-                  <button type="button" className="tick-card" role="checkbox" aria-checked={chosen.includes(p.id)} aria-label={`Choose ${p.name} to send`} onClick={() => tick(p)}>
-                    <span className="tick">{chosen.includes(p.id) && <Icon name="check" size={16} />}</span>Select
+                  <button type="button" className="tick-card" role="checkbox" aria-checked={chosen.includes(p.id)} aria-label={t('Choose {name} to send', { name: p.name })} onClick={() => tick(p)}>
+                    {t.rich('{includes}Select', { includes: <span className="tick">{chosen.includes(p.id) && <Icon name="check" size={16} />}</span> })}
                   </button>
                 )}
                 <div className="prop-body">
@@ -194,25 +196,25 @@ export default function Brochures() {
                   </div>
                   {p.features.length > 0 && <div className="prop-tags">{p.features.slice(0, 3).map(f => <span key={f}>{f}</span>)}{p.features.length > 3 && <span>+{p.features.length - 3}</span>}</div>}
                   <div className="prop-stats">
-                    <span><Icon name="file" size={13} />{p.brochures.length} brochure{p.brochures.length === 1 ? '' : 's'}</span>
-                    <span><Icon name="image" size={13} />{p.images.length} photo{p.images.length === 1 ? '' : 's'}</span>
-                    <span title="Times sent on WhatsApp, and times customers opened the page"><Icon name="share" size={13} />Sent {p.shares} · Opened {p.opens}</span>
+                    <span><Icon name="file" size={13} />{t(p.brochures.length === 1 ? '{n} brochure' : '{n} brochures', { n: p.brochures.length })}</span>
+                    <span><Icon name="image" size={13} />{t(p.images.length === 1 ? '{n} photo' : '{n} photos', { n: p.images.length })}</span>
+                    <span title={t('Times sent on WhatsApp, and times customers opened the page')}><Icon name="share" size={13} />{t('Sent {shares} · Opened {opens}', { shares: p.shares, opens: p.opens })}</span>
                   </div>
                 </div>
                 <div className="prop-actions">
-                  <button className="btn btn-wa" disabled={p.expired || !canWork} onClick={() => setSharing(p)} title={p.expired ? 'This listing has ended. Edit it to extend the date.' : ''}><Icon name="whatsapp" />Share</button>
-                  <button className="btn" disabled={p.expired || !canWork} onClick={() => setLinking(p)} title={p.expired ? 'This listing has ended. Edit it to extend the date.' : 'A link you can send to anyone'}><Icon name="share" />Get link</button>
-                  {p.brochures[0] && <a className="icon-btn dark" href={`/api/files/${p.brochures[0].id}`} target="_blank" rel="noopener noreferrer" aria-label={'Open the brochure of ' + p.name} title="Open brochure"><Icon name="eye" /></a>}
+                  <button className="btn btn-wa" disabled={p.expired || !canWork} onClick={() => setSharing(p)} title={p.expired ? t('This listing has ended. Edit it to extend the date.') : ''}><Icon name="whatsapp" />{t('Share')}</button>
+                  <button className="btn" disabled={p.expired || !canWork} onClick={() => setLinking(p)} title={p.expired ? t('This listing has ended. Edit it to extend the date.') : t('A link you can send to anyone')}><Icon name="share" />{t('Get link')}</button>
+                  {p.brochures[0] && <a className="icon-btn dark" href={`/api/files/${p.brochures[0].id}`} target="_blank" rel="noopener noreferrer" aria-label={t('Open the brochure of {name}', { name: p.name })} title={t('Open brochure')}><Icon name="eye" /></a>}
                   <span className="grow" />
-                  {mine(p) && <button className="icon-btn dark" onClick={() => setEditing(p)} aria-label={'Edit ' + p.name} title="Edit"><Icon name="edit" /></button>}
-                  {mine(p) && <button className="icon-btn dark danger" onClick={() => setRemoving(p)} aria-label={'Delete ' + p.name} title="Delete"><Icon name="trash" /></button>}
+                  {mine(p) && <button className="icon-btn dark" onClick={() => setEditing(p)} aria-label={t('Edit {name}', { name: p.name })} title={t('Edit')}><Icon name="edit" /></button>}
+                  {mine(p) && <button className="icon-btn dark danger" onClick={() => setRemoving(p)} aria-label={t('Delete {name}', { name: p.name })} title={t('Delete')}><Icon name="trash" /></button>}
                 </div>
               </article>
             ))}
           </div>
         )}
 
-      {dragging && !editing && <div className="drop-overlay"><div><Icon name="upload" /><strong>Drop brochures to add them</strong><span>One {T.item} per PDF</span></div></div>}
+      {dragging && !editing && <div className="drop-overlay"><div><Icon name="upload" /><strong>{t('Drop brochures to add them')}</strong><span>{t('One {item} per PDF', { item: t(T.item) })}</span></div></div>}
 
       {editing && <Editor property={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => load()} />}
       {linking && <LinkDialog property={linking} onClose={() => setLinking(null)} />}
@@ -220,11 +222,11 @@ export default function Brochures() {
       {sharing && <ShareDialog property={sharing} onClose={() => setSharing(null)} onSent={() => load()} />}
       {together && picked.length > 0 && <ShareDialog chosen={picked} onClose={() => setTogether(false)} onSent={() => { setChosen([]); load(); }} />}
       {removing && (
-        <Modal title={`Delete ${removing.name}?`} onClose={() => setRemoving(null)}>
-          <p className="hint">Its brochures and photos are deleted, and links already sent on WhatsApp will stop working. This can’t be undone.</p>
+        <Modal title={t('Delete {name}?', { name: removing.name })} onClose={() => setRemoving(null)}>
+          <p className="hint">{t('Its brochures and photos are deleted, and links already sent on WhatsApp will stop working. This can’t be undone.')}</p>
           <div className="row">
-            <button className="btn" onClick={() => setRemoving(null)}>Cancel</button>
-            <button className="btn btn-danger" onClick={() => remove(removing)}><Icon name="trash" />Delete</button>
+            <button className="btn" onClick={() => setRemoving(null)}>{t('Cancel')}</button>
+            <button className="btn btn-danger" onClick={() => remove(removing)}><Icon name="trash" />{t('Delete')}</button>
           </div>
         </Modal>
       )}
@@ -234,6 +236,7 @@ export default function Brochures() {
 
 // Add brochure: to a property already in the library, or a new one made from each PDF.
 function AddBrochure({ items, onClose, onNew, onAttach }) {
+  const t = useT();
   const T = setupOf(useSession()).terms;
   const [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false);
@@ -247,17 +250,17 @@ function AddBrochure({ items, onClose, onNew, onAttach }) {
     if (await onAttach(property, files)) onClose(); else setBusy(false);
   }
   return (
-    <Modal title="Add brochure" onClose={busy ? undefined : onClose}>
-      <label className="label" htmlFor="ab-target">Which {T.item} is it for?</label>
+    <Modal title={t('Add brochure')} onClose={busy ? undefined : onClose}>
+      <label className="label" htmlFor="ab-target">{t('Which {item} is it for?', { item: t(T.item) })}</label>
       <select id="ab-target" className="select" value={target} disabled={busy} onChange={e => setTarget(e.target.value)}>
-        <option value="">New {T.item} (read from the brochure)</option>
+        <option value="">{t('New {item} (read from the brochure)', { item: t(T.item) })}</option>
         {items.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
-      <p className="hint" style={{ marginTop: 8 }}>{target ? `The brochure goes with this ${T.item}, so one link shows both.` : `Choose one or more PDFs. Ask TAG reads each one and makes a ${T.item} from it.`}</p>
+      <p className="hint" style={{ marginTop: 8 }}>{target ? t('The brochure goes with this {item}, so one link shows both.', { item: t(T.item) }) : t('Choose one or more PDFs. Ask TAG reads each one and makes a {item} from it.', { item: t(T.item) })}</p>
       <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={e => { chosen(e.target.files); e.target.value = ''; }} />
       <div className="row">
-        <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => input.current?.click()}>{busy ? <span className="spinner" /> : <Icon name="upload" />}{busy ? 'Uploading…' : 'Choose PDF'}</button>
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => input.current?.click()}>{busy ? <span className="spinner" /> : <Icon name="upload" />}{busy ? t('Uploading…') : t('Choose PDF')}</button>
       </div>
     </Modal>
   );
@@ -265,6 +268,7 @@ function AddBrochure({ items, onClose, onNew, onAttach }) {
 
 // Links to send anywhere: the page with everything, or only the PDF. Not tied to a lead.
 function LinkDialog({ property, onClose }) {
+  const t = useT();
   const toast = useToast();
   const T = setupOf(useSession()).terms;
   const [url, setUrl] = useState('');
@@ -275,34 +279,35 @@ function LinkDialog({ property, onClose }) {
   }, [property.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const has = property.brochures.length > 0;
   const links = [
-    { key: 'page', title: has ? `${T.Item} and brochure together` : `${T.Item} page`, hint: `Details, photos${has ? ', brochure' : ''}${property.location || property.mapUrl ? ' and map' : ''} on one page.`, url },
-    ...property.brochures.map(b => ({ key: b.id, title: 'Only the brochure', hint: b.name, url: url && `${url}/f/${b.id}` })),
+    { key: 'page', title: has ? t('{Item} and brochure together', { Item: t(T.Item) }) : t('{Item} page', { Item: t(T.Item) }), hint: t(has ? property.location || property.mapUrl ? 'Details, photos, brochure and map on one page.' : 'Details, photos, brochure on one page.' : property.location || property.mapUrl ? 'Details, photos and map on one page.' : 'Details, photos on one page.'), url },
+    ...property.brochures.map(b => ({ key: b.id, title: t('Only the brochure'), hint: b.name, url: url && `${url}/f/${b.id}` })),
   ];
   const copy = link => {
-    const failed = () => toast('This browser didn’t allow copying. Press and hold the link to copy it.', true);
-    if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => toast('Link copied'), failed); else failed();
+    const failed = () => toast(t('This browser didn’t allow copying. Press and hold the link to copy it.'), true);
+    if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => toast(t('Link copied')), failed); else failed();
   };
   return (
-    <Modal title={`Link for ${property.name}`} onClose={onClose}>
-      <p className="hint" style={{ margin: 0 }}>Anyone with the link can open it. No sign-in needed.</p>
+    <Modal title={t('Link for {name}', { name: property.name })} onClose={onClose}>
+      <p className="hint" style={{ margin: 0 }}>{t('Anyone with the link can open it. No sign-in needed.')}</p>
       <ul className="link-list">
         {links.map(l => (
           <li key={l.key}>
             <strong>{l.title}</strong><small>{l.hint}</small>
             <div className="link-line">
-              <input className="input" readOnly value={l.url || 'Making the link…'} onFocus={e => e.target.select()} aria-label={l.title} />
-              <button type="button" className="btn btn-primary" disabled={!l.url} onClick={() => copy(l.url)}><Icon name="copy" />Copy</button>
+              <input className="input" readOnly value={l.url || t('Making the link…')} onFocus={e => e.target.select()} aria-label={l.title} />
+              <button type="button" className="btn btn-primary" disabled={!l.url} onClick={() => copy(l.url)}><Icon name="copy" />{t('Copy')}</button>
             </div>
           </li>
         ))}
       </ul>
-      {!has && <p className="hint">No brochure on this {T.item} yet. Use “Add brochure” to put one with it.</p>}
-      <div className="row"><button type="button" className="btn" onClick={onClose}>Done</button></div>
+      {!has && <p className="hint">{t('No brochure on this {item} yet. Use “Add brochure” to put one with it.', { item: t(T.item) })}</p>}
+      <div className="row"><button type="button" className="btn" onClick={onClose}>{t('Done')}</button></div>
     </Modal>
   );
 }
 
 function Editor({ property, onClose, onSaved }) {
+  const t = useT();
   const toast = useToast();
   const T = setupOf(useSession()).terms;
   const [form, setForm] = useState(() => ({
@@ -325,7 +330,7 @@ function Editor({ property, onClose, onSaved }) {
 
   async function addBrochures(list) {
     const pdfs = [...list].filter(isPdf);
-    if (!pdfs.length) { toast('Brochures must be PDF files.', true); return; }
+    if (!pdfs.length) { toast(t('Brochures must be PDF files.'), true); return; }
     setStaged(s => [...s, ...pdfs.map((file, i) => ({ key: `b${Date.now()}${i}`, file, kind: 'brochure' }))]);
     // Fill empty fields from the first brochure, and use its first page as a cover if there are no photos.
     const empty = !form.kind && !form.price && !form.location && !form.features.trim();
@@ -340,14 +345,14 @@ function Editor({ property, onClose, onSaved }) {
         location: details.location || f.location, features: details.features?.length ? details.features.join('\n') : f.features,
         description: f.description || details.description || '',
       }));
-      setNote('Ask TAG filled in the details from the brochure. Please check them.');
+      setNote(t('Ask TAG filled in the details from the brochure. Please check them.'));
     } else if (!form.name) set('name', nameFromFile(pdfs[0].name));
     setBusy('');
   }
 
   async function addImages(list) {
     const pics = [...list].filter(isImage);
-    if (!pics.length) { toast('Choose JPG, PNG or WebP photos.', true); return; }
+    if (!pics.length) { toast(t('Choose JPG, PNG or WebP photos.'), true); return; }
     setBusy('photos');
     const small = await Promise.all(pics.map(f => shrinkImage(f)));
     setStaged(s => [...s, ...small.map((file, i) => ({ key: `i${Date.now()}${i}`, file, kind: 'image', url: URL.createObjectURL(file) }))]);
@@ -366,8 +371,8 @@ function Editor({ property, onClose, onSaved }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!form.name.trim()) { toast(`Give the ${T.item} a name.`, true); return; }
-    if (form.term === 'short' && !form.keepUntil) { toast('Choose the date to keep it until.', true); return; }
+    if (!form.name.trim()) { toast(t('Give the {item} a name.', { item: t(T.item) }), true); return; }
+    if (form.term === 'short' && !form.keepUntil) { toast(t('Choose the date to keep it until.'), true); return; }
     setBusy('saving');
     try {
       const body = {
@@ -381,11 +386,11 @@ function Editor({ property, onClose, onSaved }) {
         : await api('/api/properties', { method: 'POST', body });
       let failed = 0;
       for (let i = 0; i < staged.length; i++) {
-        setBusy(`Uploading ${i + 1} of ${staged.length}…`);
+        setBusy(t('Uploading {n} of {n2}…', { n: i + 1, n2: staged.length }));
         await uploadFile(saved.id, staged[i].file, staged[i].kind).catch(err => { failed++; toast(err.message, true); });
       }
       onSaved();
-      if (!failed) { toast(property ? 'Saved' : `${saved.name} added`); onClose(); }
+      if (!failed) { toast(property ? t('Saved') : t('{name} added', { name: saved.name })); onClose(); }
       else setBusy('');
     } catch (err) { toast(err.message, true); setBusy(''); }
   }
@@ -395,61 +400,61 @@ function Editor({ property, onClose, onSaved }) {
   const today = new Date().toLocaleDateString('en-CA');
 
   return (
-    <Modal title={property ? `Edit ${property.name}` : `Add a ${T.item}`} onClose={busy ? undefined : onClose} wide>
+    <Modal title={property ? t('Edit {name}', { name: property.name }) : t('Add a {item}', { item: t(T.item) })} onClose={busy ? undefined : onClose} wide>
       <form method="post" className="prop-form" onSubmit={save}>
-        {note && <p className="ai-note"><Icon name="spark" size={14} />{note}</p>}
+        {note && <p className="ai-note"><Icon name="spark" size={14} />{t.msg(note)}</p>}
         <div className="form-grid">
-          <div className="full"><label className="label" htmlFor="pf-name">{T.Item} name</label><input id="pf-name" className="input" value={form.name} onChange={e => set('name', e.target.value)} placeholder={T.places ? 'e.g. Skyline Residency' : 'The name customers know it by'} required maxLength={140} /></div>
-          <div><label className="label" htmlFor="pf-kind">Type</label><input id="pf-kind" className="input" value={form.kind} onChange={e => set('kind', e.target.value)} placeholder={T.kindHint} maxLength={140} /></div>
-          <div><label className="label" htmlFor="pf-price">Price</label><input id="pf-price" className="input" value={form.price} onChange={e => set('price', e.target.value)} placeholder={T.priceHint} maxLength={100} /></div>
+          <div className="full"><label className="label" htmlFor="pf-name">{t('{Item} name', { Item: t(T.Item) })}</label><input id="pf-name" className="input" value={form.name} onChange={e => set('name', e.target.value)} placeholder={T.places ? t('e.g. Skyline Residency') : t('The name customers know it by')} required maxLength={140} /></div>
+          <div><label className="label" htmlFor="pf-kind">{t('Type')}</label><input id="pf-kind" className="input" value={form.kind} onChange={e => set('kind', e.target.value)} placeholder={t(T.kindHint)} maxLength={140} /></div>
+          <div><label className="label" htmlFor="pf-price">{t('Price')}</label><input id="pf-price" className="input" value={form.price} onChange={e => set('price', e.target.value)} placeholder={t(T.priceHint)} maxLength={100} /></div>
           {(T.places || form.location || form.mapUrl) && <>
-          <div><label className="label" htmlFor="pf-loc">Location</label><input id="pf-loc" className="input" value={form.location} onChange={e => set('location', e.target.value)} placeholder="Baner, Pune" maxLength={300} /></div>
-          <div><label className="label" htmlFor="pf-map">Google Maps link <span className="opt">optional</span></label><input id="pf-map" className="input" value={form.mapUrl} onChange={e => set('mapUrl', e.target.value)} placeholder="https://maps.app.goo.gl/…" inputMode="url" /></div>
+          <div><label className="label" htmlFor="pf-loc">{t('Location')}</label><input id="pf-loc" className="input" value={form.location} onChange={e => set('location', e.target.value)} placeholder={t('Baner, Pune')} maxLength={300} /></div>
+          <div><label className="label" htmlFor="pf-map">{t('Google Maps link')} <span className="opt">{t('optional')}</span></label><input id="pf-map" className="input" value={form.mapUrl} onChange={e => set('mapUrl', e.target.value)} placeholder="https://maps.app.goo.gl/…" inputMode="url" /></div>
           </>}
-          <div className="full"><label className="label" htmlFor="pf-feat">Highlights <span className="opt">one per line</span></label><textarea id="pf-feat" className="textarea" rows={4} value={form.features} onChange={e => set('features', e.target.value)} placeholder={T.places ? 'Clubhouse and swimming pool\n5 min from Hinjewadi IT park\nRERA: P52100012345' : 'What makes it worth buying\nWhat’s included\nOffer or discount'} /></div>
-          <div className="full"><label className="label" htmlFor="pf-desc">About the {T.places ? 'project' : T.item} <span className="opt">optional</span></label><textarea id="pf-desc" className="textarea" rows={2} value={form.description} onChange={e => set('description', e.target.value)} maxLength={4000} /></div>
+          <div className="full"><label className="label" htmlFor="pf-feat">{t('Highlights')} <span className="opt">{t('one per line')}</span></label><textarea id="pf-feat" className="textarea" rows={4} value={form.features} onChange={e => set('features', e.target.value)} placeholder={T.places ? t('Clubhouse and swimming pool\n5 min from Hinjewadi IT park\nRERA: P52100012345') : t('What makes it worth buying\nWhat’s included\nOffer or discount')} /></div>
+          <div className="full"><label className="label" htmlFor="pf-desc">{t('About the {item}', { item: t(T.places ? 'project' : T.item) })} <span className="opt">{t('optional')}</span></label><textarea id="pf-desc" className="textarea" rows={2} value={form.description} onChange={e => set('description', e.target.value)} maxLength={4000} /></div>
           <div className="full keep-row">
-            <span className="label" style={{ margin: 0 }}>Keep it</span>
-            <label className="radio"><input type="radio" name="term" checked={form.term === 'long'} onChange={() => set('term', 'long')} /> Long term</label>
-            <label className="radio"><input type="radio" name="term" checked={form.term === 'short'} onChange={() => set('term', 'short')} /> Short term, until</label>
-            <input type="date" className="input" value={form.keepUntil} min={today} onChange={e => { set('keepUntil', e.target.value); set('term', 'short'); }} aria-label="Keep until date" />
+            <span className="label" style={{ margin: 0 }}>{t('Keep it')}</span>
+            <label className="radio"><input type="radio" name="term" checked={form.term === 'long'} onChange={() => set('term', 'long')} /> {t('Long term')}</label>
+            <label className="radio"><input type="radio" name="term" checked={form.term === 'short'} onChange={() => set('term', 'short')} /> {t('Short term, until')}</label>
+            <input type="date" className="input" value={form.keepUntil} min={today} onChange={e => { set('keepUntil', e.target.value); set('term', 'short'); }} aria-label={t('Keep until date')} />
           </div>
         </div>
 
         <div className="file-block">
-          <div className="fb-head"><strong><Icon name="file" size={15} />Brochures</strong><button type="button" className="btn btn-sm" onClick={() => brochureInput.current?.click()}><Icon name="plus" />Add PDFs</button></div>
+          <div className="fb-head"><strong><Icon name="file" size={15} />{t('Brochures')}</strong><button type="button" className="btn btn-sm" onClick={() => brochureInput.current?.click()}><Icon name="plus" />{t('Add PDFs')}</button></div>
           <input ref={brochureInput} type="file" accept="application/pdf,.pdf" multiple hidden onChange={e => { addBrochures(e.target.files); e.target.value = ''; }} />
-          {files.brochures.length + stagedBrochures.length === 0 ? <p className="hint">No brochure yet. Add one or more PDFs.</p> : (
+          {files.brochures.length + stagedBrochures.length === 0 ? <p className="hint">{t('No brochure yet. Add one or more PDFs.')}</p> : (
             <ul className="file-list">
               {files.brochures.map(f => (
                 <li key={f.id}><Icon name="file" size={16} /><a href={`/api/files/${f.id}`} target="_blank" rel="noopener noreferrer" className="grow">{f.name}</a><small>{sizeText(f.size)}</small>
-                  <button type="button" className="icon-btn dark danger" onClick={() => removeFile(f)} aria-label={'Remove ' + f.name}><Icon name="trash" /></button></li>
+                  <button type="button" className="icon-btn dark danger" onClick={() => removeFile(f)} aria-label={t('Remove {name}', { name: f.name })}><Icon name="trash" /></button></li>
               ))}
               {stagedBrochures.map(s => (
-                <li key={s.key} className="new"><Icon name="file" size={16} /><span className="grow">{s.file.name}</span><small>{sizeText(s.file.size)} · new</small>
-                  <button type="button" className="icon-btn dark" onClick={() => setStaged(x => x.filter(y => y.key !== s.key))} aria-label={'Remove ' + s.file.name}><Icon name="x" /></button></li>
+                <li key={s.key} className="new"><Icon name="file" size={16} /><span className="grow">{s.file.name}</span><small>{t('{sizeText} · new', { sizeText: sizeText(s.file.size) })}</small>
+                  <button type="button" className="icon-btn dark" onClick={() => setStaged(x => x.filter(y => y.key !== s.key))} aria-label={t('Remove {name}', { name: s.file.name })}><Icon name="x" /></button></li>
               ))}
             </ul>
           )}
         </div>
 
         <div className="file-block">
-          <div className="fb-head"><strong><Icon name="image" size={15} />Photos</strong><button type="button" className="btn btn-sm" onClick={() => imageInput.current?.click()}><Icon name="plus" />Add photos</button></div>
+          <div className="fb-head"><strong><Icon name="image" size={15} />{t('Photos')}</strong><button type="button" className="btn btn-sm" onClick={() => imageInput.current?.click()}><Icon name="plus" />{t('Add photos')}</button></div>
           <input ref={imageInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e => { addImages(e.target.files); e.target.value = ''; }} />
-          {files.images.length + stagedImages.length === 0 ? <p className="hint">No photos yet. The first photo is the cover.</p> : (
+          {files.images.length + stagedImages.length === 0 ? <p className="hint">{t('No photos yet. The first photo is the cover.')}</p> : (
             <div className="thumbs">
               {files.images.map(f => (
                 <figure key={f.id} className={(coverId ?? files.images[0]?.id) === f.id ? 'cover' : ''}>
                   <img src={`/api/files/${f.id}`} alt={f.name} />
-                  <button type="button" className="t-cover" onClick={() => setCoverId(f.id)} title="Use as cover" aria-label="Use as cover"><Icon name="star" size={14} /></button>
-                  <button type="button" className="t-del" onClick={() => removeFile(f)} title="Remove" aria-label={'Remove ' + f.name}><Icon name="trash" size={14} /></button>
+                  <button type="button" className="t-cover" onClick={() => setCoverId(f.id)} title={t('Use as cover')} aria-label={t('Use as cover')}><Icon name="star" size={14} /></button>
+                  <button type="button" className="t-del" onClick={() => removeFile(f)} title={t('Remove')} aria-label={t('Remove {name}', { name: f.name })}><Icon name="trash" size={14} /></button>
                 </figure>
               ))}
               {stagedImages.map(s => (
                 <figure key={s.key} className="new">
                   <img src={s.url} alt={s.file.name} />
-                  <span className="t-new">New</span>
-                  <button type="button" className="t-del" onClick={() => setStaged(x => x.filter(y => y.key !== s.key))} aria-label={'Remove ' + s.file.name}><Icon name="x" size={14} /></button>
+                  <span className="t-new">{t('New')}</span>
+                  <button type="button" className="t-del" onClick={() => setStaged(x => x.filter(y => y.key !== s.key))} aria-label={t('Remove {name}', { name: s.file.name })}><Icon name="x" size={14} /></button>
                 </figure>
               ))}
             </div>
@@ -457,9 +462,9 @@ function Editor({ property, onClose, onSaved }) {
         </div>
 
         <div className="row">
-          {busy && busy !== 'saving' && <span className="hint grow">{busy === 'reading' ? 'Ask TAG is reading the brochure…' : busy === 'photos' ? 'Preparing photos…' : busy}</span>}
-          <button type="button" className="btn" onClick={onClose} disabled={Boolean(busy)}>Cancel</button>
-          <button className="btn btn-primary" disabled={Boolean(busy)}>{busy ? <span className="spinner" /> : <Icon name="check" />}{property ? 'Save changes' : `Add ${T.item}`}</button>
+          {busy && busy !== 'saving' && <span className="hint grow">{busy === 'reading' ? t('Ask TAG is reading the brochure…') : busy === 'photos' ? t('Preparing photos…') : t.msg(busy)}</span>}
+          <button type="button" className="btn" onClick={onClose} disabled={Boolean(busy)}>{t('Cancel')}</button>
+          <button className="btn btn-primary" disabled={Boolean(busy)}>{busy ? <span className="spinner" /> : <Icon name="check" />}{property ? t('Save changes') : t('Add {item}', { item: t(T.item) })}</button>
         </div>
       </form>
     </Modal>

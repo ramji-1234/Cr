@@ -7,7 +7,7 @@ import { BrandMark, CrmWord } from './components/brand';
 import Robot from './components/robot';
 import BlueBall from './components/blue-ball';
 import { unlock } from './components/voice';
-import { makeT } from '@/lib/i18n/translate';
+import { deviceName, makeT } from '@/lib/i18n/translate';
 import { LANGUAGES, LANG_COOKIE } from '@/lib/i18n/languages';
 import { SIGN_IN_ROBOT } from '@/lib/features';
 import { mobileNumber } from '@/lib/phone';
@@ -165,7 +165,7 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
 
   return (
     <div className="auth-page" lang={lang}>
-      <section className="auth-art" aria-label="About TAG CRM">
+      <section className="auth-art" aria-label={t('About TAG CRM')}>
         <BlueBall className="ball-auth" points={5000} />
         <Link href="/pricing" className="brand"><BrandMark /><span><CrmWord /><small>{t('Calling workspace for sales teams')}</small></span></Link>
         {/* Ask TAG, the 3D robot: floats beside the headline and talks in a hologram bubble. */}
@@ -239,7 +239,7 @@ export default function AuthForm({ title, subtitle, endpoint, fields, submit, fo
             <p role="alert" className="error-text">{error}</p>
             {note && first && <div className="notice"><Icon name="users" /><span>{note}</span></div>}
             {moved && <div className="notice"><Icon name={view.icon} />
-              <span>{moved.other && t(kind === 'phone' ? 'This signs out your other phone ({device}).' : 'This signs out your other computer ({device}).', { device: moved.other.label })} {switches}</span></div>}
+              <span>{moved.other && t(kind === 'phone' ? 'This signs out your other phone ({device}).' : 'This signs out your other computer ({device}).', { device: deviceName(t, moved.other.label) })} {switches}</span></div>}
             {done ? <div className="notice success" role="status"><Icon name="check" />{done}</div> : view.fields.length > 0 && <>
               <div className="soft-steps" key={view.id} style={{ '--at': step }} onScroll={e => { e.currentTarget.scrollLeft = 0; }}>
                 <div className="soft-track">

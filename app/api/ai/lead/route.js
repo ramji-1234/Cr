@@ -3,6 +3,7 @@ import { findLead } from '@/lib/leads';
 import { route, json, fail, readBody, text } from '@/lib/api';
 import { setupOf, stageNames } from '@/lib/industries';
 import { aiConfigured, aiName, askAI, ruleBrief, ruleMessage, ruleTidy, scoreLead } from '@/lib/ai';
+import { serverT } from '@/lib/i18n/server';
 import { replyLanguageRule } from '@/lib/i18n/languages';
 
 const system = setup => `You are Ask TAG, the AI co-pilot inside TAG CRM, a calling CRM used by sales teams in India.
@@ -77,9 +78,9 @@ export const POST = route(async ({ request, user }) => {
     return json({ ...result, by: aiName() });
   }
 
-  const fallback = action === 'brief' ? ruleBrief(lead, calls, setup)
+  const fallback = action === 'brief' ? ruleBrief(lead, calls, setup, serverT(user.language))
     : action === 'message' ? { message: ruleMessage(lead, user.companyName, setup) }
-      : ruleTidy(notes, lead, Number.isFinite(body.tzOffset) ? Math.max(-840, Math.min(840, body.tzOffset)) : -330, setup);
+      : ruleTidy(notes, lead, Number.isFinite(body.tzOffset) ? Math.max(-840, Math.min(840, body.tzOffset)) : -330, setup, serverT(user.language));
   const counts = { calls: calls.length, lastCallAt: calls[0]?.createdAt };
   return json({ ...fallback, ...(action === 'brief' ? { score: scoreLead({ ...lead, ...counts }, Date.now(), setup) } : {}), by: aiConfigured() ? 'rules-fallback' : 'rules' });
 }, { requires: 'active' });

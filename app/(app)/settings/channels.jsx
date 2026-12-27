@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Icon from '../../components/icons';
-import { api, useToast } from '../../components/ui';
+import { api, useToast, useT } from '../../components/ui';
 import { forgetMessaging } from '../lead-messages';
 
 const INFO = {
@@ -16,15 +16,16 @@ const INFO = {
 };
 
 export default function Channels() {
+  const t = useT();
   const [data, setData] = useState(null);
   useEffect(() => { api('/api/channels').then(setData).catch(() => setData(false)); }, []);
   if (!data) return null;
   return (
     <section className="card settings-card channels-card">
-      <div className="card-head"><div className="head-ico"><Icon name="chat" /></div><div><h2>Messaging &amp; calling</h2>
-        <span className="hint">Connect your own WhatsApp, email, SMS and calling accounts. Each needs a sign-up outside TAG CRM, noted below.</span></div></div>
+      <div className="card-head"><div className="head-ico"><Icon name="chat" /></div><div><h2>{t('Messaging & calling')}</h2>
+        <span className="hint">{t('Connect your own WhatsApp, email, SMS and calling accounts. Each needs a sign-up outside TAG CRM, noted below.')}</span></div></div>
       <div className="card-pad stack">
-        {!data.publicUrl && <div className="notice info"><Icon name="info" /><div className="grow">This copy runs on your computer (localhost), so WhatsApp replies and call results can’t reach it yet. Sending works; replies start once TAG CRM is hosted.</div></div>}
+        {!data.publicUrl && <div className="notice info"><Icon name="info" /><div className="grow">{t('This copy runs on your computer (localhost), so WhatsApp replies and call results can’t reach it yet. Sending works; replies start once TAG CRM is hosted.')}</div></div>}
         {Object.keys(INFO).map(kind => <Channel key={kind} kind={kind} view={data.views[kind]} fields={data.fields[kind]} onSaved={v => { forgetMessaging(); setData(d => ({ ...d, views: { ...d.views, [kind]: v } })); }} />)}
       </div>
     </section>
@@ -32,6 +33,7 @@ export default function Channels() {
 }
 
 function Channel({ kind, view, fields, onSaved }) {
+  const t = useT();
   const toast = useToast();
   const info = INFO[kind];
   const [open, setOpen] = useState(false);
@@ -48,7 +50,7 @@ function Channel({ kind, view, fields, onSaved }) {
       const r = await api(`/api/channels/${kind}`, { method: 'PUT', body: { values, enabled: true } });
       onSaved(r.view);
       setValues(v => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fields.find(f => f.key === k)?.secret ? '' : x])));
-      toast(r.view.connected ? `${info.title} connected` : 'Saved. Fill in the required details to connect.');
+      toast(r.view.connected ? t('{title} connected', { title: info.title }) : t('Saved. Fill in the required details to connect.'));
     } catch (err) { toast(err.message, true); }
     setBusy('');
   }
@@ -60,7 +62,7 @@ function Channel({ kind, view, fields, onSaved }) {
   }
   async function switchOff() {
     setBusy('off');
-    try { const r = await api(`/api/channels/${kind}`, { method: 'PUT', body: { enabled: !view.enabled } }); onSaved(r.view); toast(r.view.enabled ? 'Switched on' : 'Switched off'); }
+    try { const r = await api(`/api/channels/${kind}`, { method: 'PUT', body: { enabled: !view.enabled } }); onSaved(r.view); toast(r.view.enabled ? t('Switched on') : t('Switched off')); }
     catch (err) { toast(err.message, true); }
     setBusy('');
   }
@@ -69,38 +71,38 @@ function Channel({ kind, view, fields, onSaved }) {
     <div className={'channel' + (open ? ' open' : '')}>
       <button className="channel-head" onClick={() => setOpen(o => !o)} aria-expanded={open}>
         <span className="ico-wrap"><Icon name={info.icon} /></span>
-        <span className="grow"><strong>{info.title}</strong><small>{info.intro}</small></span>
-        <span className={'badge ' + (view.connected ? 'ok' : view.saved && !view.enabled ? '' : 'muted')}>{view.connected ? 'Connected' : view.saved && !view.enabled ? 'Off' : 'Not connected'}</span>
+        <span className="grow"><strong>{t(info.title)}</strong><small>{t(info.intro)}</small></span>
+        <span className={'badge ' + (view.connected ? 'ok' : view.saved && !view.enabled ? '' : 'muted')}>{view.connected ? t('Connected') : view.saved && !view.enabled ? t('Off') : t('Not connected')}</span>
       </button>
       {open && (
         <form method="post" className="channel-body" onSubmit={save}>
-          <p className="hint" style={{ margin: 0 }}><Icon name="info" size={13} /> {info.outside}</p>
+          <p className="hint" style={{ margin: 0 }}><Icon name="info" size={13} /> {t(info.outside)}</p>
           <div className="form-grid">
             {visible.map(f => (
               <div className="field" key={f.key}>
-                <label className="label" htmlFor={`ch-${kind}-${f.key}`}>{f.label}{!f.required && <span className="opt">optional</span>}</label>
+                <label className="label" htmlFor={`ch-${kind}-${f.key}`}>{t(f.label)}{!f.required && <span className="opt">{t('optional')}</span>}</label>
                 {f.options ? (
-                  <select id={`ch-${kind}-${f.key}`} className="select" value={values[f.key]} onChange={e => set(f.key, e.target.value)}>{f.options.map(([id, l]) => <option key={id} value={id}>{l}</option>)}</select>
+                  <select id={`ch-${kind}-${f.key}`} className="select" value={values[f.key]} onChange={e => set(f.key, e.target.value)}>{f.options.map(([id, l]) => <option key={id} value={id}>{t(l)}</option>)}</select>
                 ) : (
                   <input id={`ch-${kind}-${f.key}`} className="input" type={f.secret ? 'password' : 'text'} autoComplete="off" value={values[f.key]} onChange={e => set(f.key, e.target.value)}
-                    placeholder={f.secret && view.secretsSet[f.key] ? 'Saved. Leave blank to keep it' : ''} />
+                    placeholder={f.secret && view.secretsSet[f.key] ? t('Saved. Leave blank to keep it') : ''} />
                 )}
-                {f.hint && <small className="hint">{f.hint}</small>}
+                {f.hint && <small className="hint">{t(f.hint)}</small>}
               </div>
             ))}
           </div>
           {view.callbackUrl && (
             <div className="callback-box">
-              <span className="label">{kind === 'whatsapp' ? 'Paste these into Meta → WhatsApp → Configuration → Webhook' : 'Results come back to this address (set automatically on each call)'}</span>
-              <CopyLine label="Callback URL" value={view.callbackUrl} />
-              {kind === 'whatsapp' && <CopyLine label="Verify token" value={view.verifyToken} />}
-              {kind === 'whatsapp' && <small className="hint">Then subscribe to the “messages” field.</small>}
+              <span className="label">{kind === 'whatsapp' ? t('Paste these into Meta → WhatsApp → Configuration → Webhook') : t('Results come back to this address (set automatically on each call)')}</span>
+              <CopyLine label={t('Callback URL')} value={view.callbackUrl} />
+              {kind === 'whatsapp' && <CopyLine label={t('Verify token')} value={view.verifyToken} />}
+              {kind === 'whatsapp' && <small className="hint">{t('Then subscribe to the “messages” field.')}</small>}
             </div>
           )}
           <div className="row" style={{ justifyContent: 'flex-start', marginTop: 4 }}>
-            <button className="btn btn-primary" disabled={!!busy}>{busy === 'save' ? 'Saving…' : 'Save'}</button>
-            {view.connected && <button type="button" className="btn" disabled={!!busy} onClick={test}>{busy === 'test' ? 'Checking…' : kind === 'email' ? 'Send me a test' : 'Check connection'}</button>}
-            {view.saved && <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={switchOff}>{view.enabled ? 'Switch off' : 'Switch on'}</button>}
+            <button className="btn btn-primary" disabled={!!busy}>{busy === 'save' ? t('Saving…') : t('Save')}</button>
+            {view.connected && <button type="button" className="btn" disabled={!!busy} onClick={test}>{busy === 'test' ? t('Checking…') : kind === 'email' ? t('Send me a test') : t('Check connection')}</button>}
+            {view.saved && <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={switchOff}>{view.enabled ? t('Switch off') : t('Switch on')}</button>}
           </div>
         </form>
       )}
@@ -109,11 +111,12 @@ function Channel({ kind, view, fields, onSaved }) {
 }
 
 function CopyLine({ label, value }) {
+  const t = useT();
   const toast = useToast();
   return (
     <div className="copy-line">
       <small>{label}</small><code>{value}</code>
-      <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(value).then(() => toast(`${label} copied`))}><Icon name="copy" />Copy</button>
+      <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(value).then(() => toast(t('{label} copied', { label })))}><Icon name="copy" />{t('Copy')}</button>
     </div>
   );
 }

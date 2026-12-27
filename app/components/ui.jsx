@@ -1,8 +1,9 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { makeT } from '@/lib/i18n/translate';
-import { langInfo } from '@/lib/i18n/languages';
+import { dateLang, langInfo, setDateLanguage } from '@/lib/i18n/languages';
 import { setVoiceLanguage } from './voice';
+import { setMoneyWords } from '@/lib/deals';
 import { setupOf } from '@/lib/industries';
 import Icon from './icons';
 import { createPortal } from 'react-dom';
@@ -36,6 +37,8 @@ const I18n = createContext({ lang: 'en', t: makeT({}) });
 export function I18nProvider({ lang = 'en', dict, children }) {
   const value = useMemo(() => ({ lang, t: makeT(dict) }), [lang, dict]);
   // Set before any child speaks (children's effects run before this provider's).
+  // Dates and money words on the server too, so a page arrives with the right words already in it.
+  setDateLanguage(lang); setMoneyWords(value.t, lang === 'en');
   if (typeof window !== 'undefined') setVoiceLanguage(langInfo(lang).speech);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   return <I18n.Provider value={value}>{children}</I18n.Provider>;
@@ -54,13 +57,14 @@ export const leadsOthers = user => isAdmin(user) || (user?.role === 'manager' &&
 // ---------- toast ----------
 const ToastContext = createContext(() => {});
 export function ToastProvider({ children }) {
+  const t = useT();
   const [toast, setToast] = useState(null);
   const timer = useRef();
   const show = useCallback((message, bad = false) => {
     clearTimeout(timer.current);
-    setToast({ message, bad });
+    setToast({ message: t.msg(message), bad });
     timer.current = setTimeout(() => setToast(null), 3200);
-  }, []);
+  }, [t]);
   return (
     <ToastContext.Provider value={show}>
       {children}
@@ -88,10 +92,12 @@ export function useStages() {
   const user = useContext(Session);
   return setupOf(user).stages.map(x => ({ ...x, id: x.name }));
 }
+// The names of the ready-made stages are shown in the person's language; a stage a company named itself stays as typed.
 export function StatusPill({ status }) {
+  const t = useT();
   const stages = useStages();
   const color = stages.find(x => x.name === status)?.color ?? '#475569';
-  return <span className="pill tone" style={{ '--c': color }}>{status}</span>;
+  return <span className="pill tone" style={{ '--c': color }}>{t(status)}</span>;
 }
 
 export function Modal({ title, children, onClose, wide = false }) {
@@ -128,7 +134,7 @@ export const rupees = n => '₹' + Number(n).toLocaleString('en-IN');
 export function relativeTime(iso) {
   const diff = new Date(iso) - Date.now();
   const abs = Math.abs(diff);
-  const fmt = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const fmt = new Intl.RelativeTimeFormat(dateLang(), { numeric: 'auto' });
   if (abs < 36e5) return fmt.format(Math.round(diff / 6e4), 'minute');
   if (abs < 864e5) return fmt.format(Math.round(diff / 36e5), 'hour');
   return fmt.format(Math.round(diff / 864e5), 'day');

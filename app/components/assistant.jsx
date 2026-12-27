@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from './icons';
 import Robot from './robot';
-import { api, leadsOthers, useSession } from './ui';
+import { api, leadsOthers, useSession, useT } from './ui';
 import { setupOf } from '@/lib/industries';
 import { CHAT_BOT } from '@/lib/features';
 import { VOICE_STYLES, englishVoices, hasCustomVoice, hasTagVoice, listen, maySpeakNow, playClip, saveVoiceSettings, speak, stopSpeaking, voiceSettings } from './voice';
@@ -24,6 +24,7 @@ const alerted = {
 
 // Ask TAG: the robot assistant on every page. Today view, chat with actions, voice, morning briefing and alerts.
 export default function Assistant() {
+  const t = useT();
   const user = useSession();
   const { terms } = setupOf(user);
   const router = useRouter();
@@ -91,12 +92,12 @@ export default function Assistant() {
       const due = await api('/api/ai/alerts').catch(() => null);
       if (!due || stopped) return;
       const fresh = [
-        ...due.reminders.filter(r => !alerted.has('r' + r.id)).map(r => ({ key: 'r' + r.id, kind: 'reminder', id: r.id, leadId: r.leadId, title: 'Reminder', text: r.text, say: `Reminder. ${r.text}.` })),
-        ...(due.tasks ?? []).filter(t => !alerted.has('t' + t.id)).map(t => ({ key: 't' + t.id, kind: 'task', id: t.id, leadId: t.leadId, title: 'Task due',
-          text: t.title + (t.leadName ? ' · ' + t.leadName : ''), say: `Task due. ${t.title}.` })),
+        ...due.reminders.filter(r => !alerted.has('r' + r.id)).map(r => ({ key: 'r' + r.id, kind: 'reminder', id: r.id, leadId: r.leadId, title: t('Reminder'), text: r.text, say: `Reminder. ${r.text}.` })),
+        ...(due.tasks ?? []).filter(t => !alerted.has('t' + t.id)).map(item => ({ key: 't' + item.id, kind: 'task', id: item.id, leadId: item.leadId, title: t('Task due'),
+          text: item.title + (item.leadName ? ' · ' + item.leadName : ''), say: `Task due. ${item.title}.` })),
         ...due.callbacks.filter(c => !alerted.has('c' + c.id + c.nextCallAt)).map(c => ({
           key: 'c' + c.id + c.nextCallAt, kind: c.meeting ? 'visit' : 'callback', leadId: c.id,
-          title: c.meeting ? `${terms.Meeting} now` : 'Time to call', text: c.name + ' · ' + c.phone,
+          title: c.meeting ? t('{Meeting} now', { Meeting: t(terms.Meeting) }) : t('Time to call'), text: c.name + ' · ' + c.phone,
           say: c.meeting ? `Your ${terms.meeting} with ${c.name} is now.` : `It's time to call ${c.name}.`,
         })),
       ];
@@ -158,7 +159,7 @@ export default function Assistant() {
       onText: (t, final) => { last = t; setInput(t); if (final) stopListening.current?.(); },
       onEnd: () => { setHearing(false); if (last.trim()) send(last, true); },
     });
-    if (!stop) { setMessages(m => [...m, { role: 'assistant', content: 'Voice input works in Chrome, Edge and Safari. Please type instead.', error: true }]); return; }
+    if (!stop) { setMessages(m => [...m, { role: 'assistant', content: t('Voice input works in Chrome, Edge and Safari. Please type instead.'), error: true }]); return; }
     stopListening.current = stop;
     setHearing(true);
   }
@@ -191,45 +192,45 @@ export default function Assistant() {
             <div key={a.key} className={'tag-alert rise ' + a.kind}>
               <span className="ic"><Icon name={a.kind === 'reminder' ? 'clock' : a.kind === 'task' ? 'check' : a.kind === 'visit' ? 'calendar' : 'phone'} /></span>
               <div className="grow"><strong>{a.title}</strong><small>{a.text}</small></div>
-              {a.leadId && <button className="btn btn-primary btn-sm" onClick={() => { openLead(a.leadId); setAlerts(x => x.filter(y => y.key !== a.key)); }}>Open</button>}
-              {a.kind === 'reminder' && <button className="btn btn-sm" onClick={() => finishReminder(a.id, a.key)}>Done</button>}
-              {a.kind === 'task' && <button className="btn btn-sm" onClick={() => api(`/api/tasks/${a.id}`, { method: 'PATCH', body: { done: true } }).then(() => setAlerts(x => x.filter(y => y.key !== a.key))).catch(() => {})}>Done</button>}
-              <button className="icon-btn dark" onClick={() => setAlerts(x => x.filter(y => y.key !== a.key))} aria-label="Dismiss"><Icon name="x" /></button>
+              {a.leadId && <button className="btn btn-primary btn-sm" onClick={() => { openLead(a.leadId); setAlerts(x => x.filter(y => y.key !== a.key)); }}>{t('Open')}</button>}
+              {a.kind === 'reminder' && <button className="btn btn-sm" onClick={() => finishReminder(a.id, a.key)}>{t('Done')}</button>}
+              {a.kind === 'task' && <button className="btn btn-sm" onClick={() => api(`/api/tasks/${a.id}`, { method: 'PATCH', body: { done: true } }).then(() => setAlerts(x => x.filter(y => y.key !== a.key))).catch(() => {})}>{t('Done')}</button>}
+              <button className="icon-btn dark" onClick={() => setAlerts(x => x.filter(y => y.key !== a.key))} aria-label={t('Dismiss')}><Icon name="x" /></button>
             </div>
           ))}
         </div>
       )}
 
-      {CHAT_BOT && <button className={'tagi-fab' + (open ? ' on' : '') + (talking ? ' talking' : '')} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={open ? 'Close Ask TAG' : 'Ask TAG, your AI assistant'}>
+      {CHAT_BOT && <button className={'tagi-fab' + (open ? ' on' : '') + (talking ? ' talking' : '')} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={open ? t('Close Ask TAG') : t('Ask TAG, your AI assistant')}>
         {open ? <Icon name="x" /> : <Robot className="fab-robot" mood={mood} showRing={false} label="" />}
-        {!open && <span className="fab-tip">Ask TAG <kbd>⌘K</kbd></span>}
-        {!open && urgent > 0 && <span className="fab-count" aria-label={`${urgent} need attention`}>{urgent}</span>}
+        {!open && <span className="fab-tip">{t('Ask TAG')} <kbd>⌘K</kbd></span>}
+        {!open && urgent > 0 && <span className="fab-count" aria-label={t('{urgent} need attention', { urgent })}>{urgent}</span>}
       </button>}
 
-      {!open && talking && <button className="btn btn-sm voice-stop" onClick={stopSpeaking}><Icon name="stop" size={14} />Stop voice</button>}
+      {!open && talking && <button className="btn btn-sm voice-stop" onClick={stopSpeaking}><Icon name="stop" size={14} />{t('Stop voice')}</button>}
 
       {CHAT_BOT && open && (
-        <section className="tagi-panel" role="dialog" aria-label="Ask TAG, AI assistant">
+        <section className="tagi-panel" role="dialog" aria-label={t('Ask TAG, AI assistant')}>
           <header>
             <span className={'tagi-face' + (talking ? ' talking' : '')}><Robot mood={mood} showRing={false} wave={false} label="" /></span>
             <div className="grow">
-              <strong>Ask TAG <span className="ai-badge">AI</span></strong>
-              <small>{hearing ? 'Listening…' : busy ? 'Thinking…' : talking ? 'Speaking…' : 'Your calling assistant'}</small>
+              <strong>{t('Ask TAG')} <span className="ai-badge">{t('AI')}</span></strong>
+              <small>{hearing ? t('Listening…') : busy ? t('Thinking…') : talking ? t('Speaking…') : t('Your calling assistant')}</small>
             </div>
-            <button className={'icon-btn' + (settingsOpen ? ' on' : '')} onClick={() => setSettingsOpen(s => !s)} title="Voice and alerts" aria-label="Voice and alert settings"><Icon name="settings" /></button>
-            <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close"><Icon name="x" /></button>
+            <button className={'icon-btn' + (settingsOpen ? ' on' : '')} onClick={() => setSettingsOpen(s => !s)} title={t('Voice and alerts')} aria-label={t('Voice and alert settings')}><Icon name="settings" /></button>
+            <button className="icon-btn" onClick={() => setOpen(false)} aria-label={t('Close')}><Icon name="x" /></button>
           </header>
 
           <div className="tagi-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'today'} className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}><Icon name="calendar" size={15} />Today</button>
-            <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}><Icon name="chat" size={15} />Ask</button>
+            <button role="tab" aria-selected={tab === 'today'} className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}><Icon name="calendar" size={15} />{t('Today')}</button>
+            <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}><Icon name="chat" size={15} />{t('Ask')}</button>
           </div>
 
           <div className={'voice-bar' + (talking ? ' on' : '')}>
-            <span>{talking ? 'Speaking…' : morning ? `Good ${greeting()}, ${first}! Press Start to hear today’s plan.` : 'Hear today’s plan'}</span>
+            <span>{talking ? t('Speaking…') : morning ? t('{greeting}, {first}! Press Start to hear today’s plan.', { greeting: t(greeting()), first }) : t('Hear today’s plan')}</span>
             {talking
-              ? <button className="btn btn-sm stop" onClick={stopSpeaking}><Icon name="stop" size={14} />Stop voice</button>
-              : <button className="btn btn-primary btn-sm" disabled={!plan} onClick={() => playBriefing(plan)}><Icon name="play" size={14} />Start voice</button>}
+              ? <button className="btn btn-sm stop" onClick={stopSpeaking}><Icon name="stop" size={14} />{t('Stop voice')}</button>
+              : <button className="btn btn-primary btn-sm" disabled={!plan} onClick={() => playBriefing(plan)}><Icon name="play" size={14} />{t('Start voice')}</button>}
           </div>
 
           {settingsOpen && <VoiceSettings onClose={() => setSettingsOpen(false)} />}
@@ -241,32 +242,32 @@ export default function Assistant() {
           ) : (
             <>
               <div className="tagi-body" ref={scroller}>
-                <div className="msg bot"><p>Hi {first}! I’m Ask TAG. I can plan your calls, set reminders and callbacks, book {terms.meetings} and tell you who’s calling. Type or tap the mic.</p></div>
+                <div className="msg bot"><p>{t('Hi {first}! I’m Ask TAG. I can plan your calls, set reminders and callbacks, book {meetings} and tell you who’s calling. Type or tap the mic.', { first, meetings: t(terms.meetings) })}</p></div>
                 {messages.map((m, i) => (
                   <div key={i} className={'msg ' + (m.role === 'user' ? 'me' : 'bot') + (m.error ? ' err' : '') + (m.done ? ' done' : '')}>
-                    {m.done && <span className="done-tag"><Icon name="check" size={12} />Done</span>}
-                    <p>{m.content}</p>
+                    {m.done && <span className="done-tag"><Icon name="check" size={12} />{t('Done')}</span>}
+                    <p>{m.role === 'user' ? m.content : t.msg(m.content)}</p>
                     {m.leads?.length > 0 && (
                       <div className="msg-leads">
                         {m.leads.map(l => (
                           <button key={l.id} onClick={() => openLead(l.id)}>
-                            {l.score != null && <span className="sc">{l.score}</span>}<span className="nm">{l.name}{l.why && <small>{l.why}</small>}</span><Icon name="arrow" size={14} />
+                            {l.score != null && <span className="sc">{l.score}</span>}<span className="nm">{l.name}{l.why && <small>{t.msg(l.why)}</small>}</span><Icon name="arrow" size={14} />
                           </button>
                         ))}
                       </div>
                     )}
-                    {m.role === 'assistant' && !m.error && <button className="say-again" onClick={() => speak(m.content, { onState: setTalking, force: true })} aria-label="Read this aloud" title="Read aloud"><Icon name="speaker" size={13} /></button>}
+                    {m.role === 'assistant' && !m.error && <button className="say-again" onClick={() => speak(m.content, { onState: setTalking, force: true })} aria-label={t('Read this aloud')} title={t('Read aloud')}><Icon name="speaker" size={13} /></button>}
                   </div>
                 ))}
                 {busy && <div className="msg bot typing"><span /><span /><span /></div>}
               </div>
               {messages.length === 0 && (
-                <div className="tagi-suggest">{suggestions(terms.meeting).map(s => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>
+                <div className="tagi-suggest">{suggestions(terms.meeting).map(s => <button key={s} className="chip" onClick={() => send(s)}>{t.msg(s)}</button>)}</div>
               )}
               <form method="post" className="tagi-input" onSubmit={e => { e.preventDefault(); send(); }}>
-                <button type="button" className={'btn mic' + (hearing ? ' on' : '')} onClick={mic} aria-label={hearing ? 'Stop listening' : 'Speak to Ask TAG'} title="Speak"><Icon name="mic" /></button>
-                <input ref={field} className="input" value={input} onChange={e => setInput(e.target.value)} placeholder={hearing ? 'Listening…' : 'Ask or tell me what to do…'} aria-label="Message Ask TAG" maxLength={2000} />
-                <button className="btn btn-primary" disabled={busy || !input.trim()} aria-label="Send"><Icon name="arrow" /></button>
+                <button type="button" className={'btn mic' + (hearing ? ' on' : '')} onClick={mic} aria-label={hearing ? t('Stop listening') : t('Speak to Ask TAG')} title={t('Speak')}><Icon name="mic" /></button>
+                <input ref={field} className="input" value={input} onChange={e => setInput(e.target.value)} placeholder={hearing ? t('Listening…') : t('Ask or tell me what to do…')} aria-label={t('Message Ask TAG')} maxLength={2000} />
+                <button className="btn btn-primary" disabled={busy || !input.trim()} aria-label={t('Send')}><Icon name="arrow" /></button>
               </form>
             </>
           )}
@@ -278,71 +279,76 @@ export default function Assistant() {
 
 function greeting() {
   const h = new Date().getHours();
-  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
+// "today at 5 pm" shows as "5 pm"; yesterday and other days keep their word.
+const whenText = (t, when) => { const s = when.replace(/^today at /, ''), y = s.replace(/^yesterday at /, ''); return y === s ? t.msg(s) : t('Yest. {time}', { time: y }); };
+
 function LeadLine({ l, openLead, tone }) {
+  const t = useT();
   return (
     <button className={'day-row ' + (tone || '')} onClick={() => openLead(l.id)}>
-      <span className="t">{l.when ? l.when.replace(/^today at /, '').replace(/^yesterday at /, 'Yest. ') : l.score}</span>
-      <span className="nm">{l.name}<small>{l.status}{l.lastNote ? ' · ' + l.lastNote : ''}</small></span>
+      <span className="t">{l.when ? whenText(t, l.when) : l.score}</span>
+      <span className="nm">{l.name}<small>{t(l.status)}{l.lastNote ? ' · ' + l.lastNote : ''}</small></span>
       <Icon name="arrow" size={14} />
     </button>
   );
 }
 
 function Today({ plan, admin, openLead, finishReminder, finishTask, ask }) {
+  const t = useT();
   const calls = plan.today.filter(l => !l.meeting);
   return (
     <>
       <div className="day-stats">
-        <div><b>{calls.length}</b><small>To call</small></div>
-        <div className={plan.missed.length ? 'bad' : ''}><b>{plan.missed.length}</b><small>Missed</small></div>
-        <div><b>{plan.visits.length}</b><small>Visits</small></div>
-        <div className={plan.tasks.some(t => t.late) ? 'bad' : ''}><b>{plan.tasks.length}</b><small>Tasks</small></div>
-        <div><b>{plan.callsDoneToday}</b><small>Done</small></div>
+        <div><b>{calls.length}</b><small>{t('To call')}</small></div>
+        <div className={plan.missed.length ? 'bad' : ''}><b>{plan.missed.length}</b><small>{t('Missed')}</small></div>
+        <div><b>{plan.visits.length}</b><small>{t('Visits')}</small></div>
+        <div className={plan.tasks.some(t => t.late) ? 'bad' : ''}><b>{plan.tasks.length}</b><small>{t('Tasks')}</small></div>
+        <div><b>{plan.callsDoneToday}</b><small>{t('Done')}</small></div>
       </div>
 
-      {plan.focus.length > 0 && <Section title="Start here" hint="Picked by Ask TAG" icon="spark">{plan.focus.map((l, i) => (
+      {plan.focus.length > 0 && <Section title={t('Start here')} hint={t('Picked by Ask TAG')} icon="spark">{plan.focus.map((l, i) => (
         <button key={l.id} className="day-row" onClick={() => openLead(l.id)}>
-          <span className="t">{i + 1}</span><span className="nm">{l.name}<small>{l.reason.charAt(0).toUpperCase() + l.reason.slice(1)}</small></span><Icon name="arrow" size={14} />
+          <span className="t">{i + 1}</span><span className="nm">{l.name}<small>{t.msg(l.reason.charAt(0).toUpperCase() + l.reason.slice(1))}</small></span><Icon name="arrow" size={14} />
         </button>
       ))}</Section>}
-      {plan.missed.length > 0 && <Section title="Missed callbacks" hint="Call these first" icon="alert" tone="bad">{plan.missed.slice(0, 8).map(l => <LeadLine key={l.id} l={l} openLead={openLead} tone="bad" />)}</Section>}
-      <Section title="To call today" icon="phone" empty="No callbacks scheduled for the rest of today.">{calls.slice(0, 12).map(l => <LeadLine key={l.id} l={l} openLead={openLead} />)}</Section>
-      {plan.visits.length > 0 && <Section title={plan.meetingsWord ? plan.meetingsWord.charAt(0).toUpperCase() + plan.meetingsWord.slice(1) : 'Site visits'} icon="calendar">{plan.visits.map(l => <LeadLine key={l.id} l={l} openLead={openLead} tone="visit" />)}</Section>}
-      {plan.tasks.length > 0 && <Section title="Tasks today" icon="check">{plan.tasks.slice(0, 12).map(t => (
-        <div key={t.id} className={'day-row rem' + (t.late ? ' bad' : '')}>
-          <span className="t">{t.late ? 'Overdue' : t.when.replace(/^today at /, '')}</span>
-          <span className="nm">{t.title}{t.leadName && <small>{t.leadName}</small>}</span>
-          <button className="tick" onClick={() => finishTask(t.id)} aria-label={'Mark done: ' + t.title} title="Done"><Icon name="check" size={14} /></button>
+      {plan.missed.length > 0 && <Section title={t('Missed callbacks')} hint={t('Call these first')} icon="alert" tone="bad">{plan.missed.slice(0, 8).map(l => <LeadLine key={l.id} l={l} openLead={openLead} tone="bad" />)}</Section>}
+      <Section title={t('To call today')} icon="phone" empty={t('No callbacks scheduled for the rest of today.')}>{calls.slice(0, 12).map(l => <LeadLine key={l.id} l={l} openLead={openLead} />)}</Section>
+      {plan.visits.length > 0 && <Section title={t(plan.meetingsWord ? plan.meetingsWord.charAt(0).toUpperCase() + plan.meetingsWord.slice(1) : 'Site visits')} icon="calendar">{plan.visits.map(l => <LeadLine key={l.id} l={l} openLead={openLead} tone="visit" />)}</Section>}
+      {plan.tasks.length > 0 && <Section title={t('Tasks today')} icon="check">{plan.tasks.slice(0, 12).map(item => (
+        <div key={item.id} className={'day-row rem' + (item.late ? ' bad' : '')}>
+          <span className="t">{item.late ? t('Overdue') : whenText(t, item.when)}</span>
+          <span className="nm">{item.title}{item.leadName && <small>{item.leadName}</small>}</span>
+          <button className="tick" onClick={() => finishTask(item.id)} aria-label={t('Mark done: {title}', { title: item.title })} title={t('Done')}><Icon name="check" size={14} /></button>
         </div>
       ))}</Section>}
-      <Section title="Reminders" icon="clock" empty="No reminders. Ask me: “Remind me to call Rahul at 5 pm”.">
+      <Section title={t('Reminders')} icon="clock" empty={t('No reminders. Ask me: “Remind me to call Rahul at 5 pm”.')}>
         {plan.reminders.map(r => (
           <div key={r.id} className={'day-row rem' + (r.late ? ' bad' : '')}>
-            <span className="t">{r.when.replace(/^today at /, '')}</span>
+            <span className="t">{whenText(t, r.when)}</span>
             <span className="nm">{r.text}{r.leadName && <small>{r.leadName}</small>}</span>
-            <button className="tick" onClick={() => finishReminder(r.id)} aria-label={'Mark done: ' + r.text} title="Done"><Icon name="check" size={14} /></button>
+            <button className="tick" onClick={() => finishReminder(r.id)} aria-label={t('Mark done: {text}', { text: r.text })} title={t('Done')}><Icon name="check" size={14} /></button>
           </div>
         ))}
       </Section>
-      {plan.freshCount > 0 && <Section title={`New leads (${plan.freshCount})`} hint="Best first" icon="spark">{plan.fresh.slice(0, 5).map(l => <LeadLine key={l.id} l={{ ...l, when: null }} openLead={openLead} />)}</Section>}
+      {plan.freshCount > 0 && <Section title={t('New leads ({freshCount})', { freshCount: plan.freshCount })} hint={t('Best first')} icon="spark">{plan.fresh.slice(0, 5).map(l => <LeadLine key={l.id} l={{ ...l, when: null }} openLead={openLead} />)}</Section>}
       {admin && plan.team && (
-        <Section title="Team today" icon="users">
+        <Section title={t('Team today')} icon="users">
           {plan.team.map(m => (
             <div key={m.id} className="day-row member">
-              <span className={'live ' + (m.active ? 'on' : m.calls ? 'idle' : 'off')} title={m.active ? 'Calling now' : 'Not calling'} />
-              <span className="nm">{m.name}<small>{m.active ? 'Calling now' : m.idleMinutes === null ? 'No calls yet' : `Last call ${m.idleMinutes < 60 ? m.idleMinutes + ' min' : Math.round(m.idleMinutes / 60) + ' h'} ago`}{m.missed ? ` · ${m.missed} missed` : ''}</small></span>
-              <span className="n"><b>{m.calls}</b> calls</span>
+              <span className={'live ' + (m.active ? 'on' : m.calls ? 'idle' : 'off')} title={m.active ? t('Calling now') : t('Not calling')} />
+              <span className="nm">{m.name}<small>{m.active ? t('Calling now') : m.idleMinutes === null ? t('No calls yet') : t('Last call {n} ago', { n: m.idleMinutes < 60 ? t('{idleMinutes} min', { idleMinutes: m.idleMinutes }) : t('{n} h', { n: Math.round(m.idleMinutes / 60) }) })}{m.missed ? ` · ${t('{missed} missed', { missed: m.missed })}` : ''}</small></span>
+              <span className="n">{t.rich('{calls} calls', { calls: <b>{m.calls}</b> })}</span>
             </div>
           ))}
         </Section>
       )}
       <div className="day-ask">
-        {['Who did I miss?', 'Is anyone calling?', 'Remind me to call back in 1 hour'].map(s => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}
+        {['Who did I miss?', 'Is anyone calling?', 'Remind me to call back in 1 hour'].map(s => <button key={s} className="chip" onClick={() => ask(s)}>{t(s)}</button>)}
       </div>
-      {plan.tickets?.open > 0 && <Section title="Support" icon="chat">{[<a key="tickets" className="day-row" href="/tickets"><span className="t">{plan.tickets.open}</span><span className="nm">{plan.tickets.open === 1 ? 'Ticket' : 'Tickets'} waiting for you{plan.tickets.urgent ? <small>{plan.tickets.urgent} urgent</small> : null}</span><Icon name="arrow" size={14} /></a>]}</Section>}
+      {plan.tickets?.open > 0 && <Section title={t('Support')} icon="chat">{[<a key="tickets" className="day-row" href="/tickets"><span className="t">{plan.tickets.open}</span><span className="nm">{t(plan.tickets.open === 1 ? 'Ticket waiting for you' : 'Tickets waiting for you')}{plan.tickets.urgent ? <small>{t('{urgent} urgent', { urgent: plan.tickets.urgent })}</small> : null}</span><Icon name="arrow" size={14} /></a>]}</Section>}
     </>
   );
 }
@@ -358,6 +364,7 @@ function Section({ title, hint, icon, tone, empty, children }) {
 }
 
 function VoiceSettings({ onClose }) {
+  const t = useT();
   const [s, setS] = useState(voiceSettings);
   const [voices, setVoices] = useState([]);
   const [custom, setCustom] = useState(false);
@@ -377,37 +384,37 @@ function VoiceSettings({ onClose }) {
 
   return (
     <div className="voice-settings rise">
-      <div className="row"><strong>Voice and alerts</strong><button className="icon-btn dark" onClick={onClose} aria-label="Close settings"><Icon name="x" /></button></div>
-      <label className="switch"><input type="checkbox" checked={s.on} onChange={e => update({ on: e.target.checked })} /> Speak reminders and alerts</label>
-      <label className="switch"><input type="checkbox" checked={Boolean(s.replies)} onChange={e => update({ replies: e.target.checked })} /> Read every answer aloud</label>
-      <label className="switch"><input type="checkbox" checked={morningOn} onChange={e => { setMorningOn(e.target.checked); localStorage.setItem(MORNING_KEY, e.target.checked ? 'on' : 'off'); }} /> Read out my plan once a day, when I first open the CRM</label>
+      <div className="row"><strong>{t('Voice and alerts')}</strong><button className="icon-btn dark" onClick={onClose} aria-label={t('Close settings')}><Icon name="x" /></button></div>
+      <label className="switch"><input type="checkbox" checked={s.on} onChange={e => update({ on: e.target.checked })} /> {t('Speak reminders and alerts')}</label>
+      <label className="switch"><input type="checkbox" checked={Boolean(s.replies)} onChange={e => update({ replies: e.target.checked })} /> {t('Read every answer aloud')}</label>
+      <label className="switch"><input type="checkbox" checked={morningOn} onChange={e => { setMorningOn(e.target.checked); localStorage.setItem(MORNING_KEY, e.target.checked ? 'on' : 'off'); }} /> {t('Read out my plan once a day, when I first open the CRM')}</label>
       {custom ? (
-        <p className="hint">Using your own custom voice.</p>
+        <p className="hint">{t('Using your own custom voice.')}</p>
       ) : (
         <>
-          <label className="label" htmlFor="voice-pick">Voice</label>
+          <label className="label" htmlFor="voice-pick">{t('Voice')}</label>
           <select id="voice-pick" className="select" value={s.picked ? s.voice : ''} onChange={e => update({ voice: e.target.value, picked: true })}>
-            <option value="">{tag ? 'TAG’s own voice' : `Best available (${voices[0]?.name ?? 'browser default'})`}</option>
+            <option value="">{tag ? t('TAG’s own voice') : t('Best available ({name})', { name: voices[0]?.name ?? t('browser default') })}</option>
             {voices.map(v => <option key={v.voiceURI} value={v.name}>{v.name} · {v.lang}</option>)}
           </select>
         </>
       )}
-      <span className="label">Voice style</span>
-      <div className="segmented small voice-style" role="radiogroup" aria-label="Voice style">
+      <span className="label">{t('Voice style')}</span>
+      <div className="segmented small voice-style" role="radiogroup" aria-label={t('Voice style')}>
         {VOICE_STYLES.map(([id, label]) => (
           <button key={id} role="radio" aria-checked={(s.style ?? 'normal') === id} className={(s.style ?? 'normal') === id ? 'on' : ''}
             onClick={() => { update({ style: id }); speak(id === 'robot' ? 'Deep robot voice on. I am Ask TAG.' : 'Natural voice on.', { force: true }); }}>
-            {id === 'robot' && <Icon name="bolt" size={13} />}{label}
+            {id === 'robot' && <Icon name="bolt" size={13} />}{t(label)}
           </button>
         ))}
       </div>
-      {s.style === 'robot' && <p className="hint" style={{ margin: 0 }}>{custom || (tag && !(s.picked && s.voice)) ? 'This voice and recorded greetings get the full robot effect.' : 'Recorded greetings get the full robot effect (deep, metallic, echo). The built-in voice speaks deeper and slower.'}</p>}
-      <label className="label" htmlFor="voice-rate">Speed</label>
+      {s.style === 'robot' && <p className="hint" style={{ margin: 0 }}>{custom || (tag && !(s.picked && s.voice)) ? t('This voice and recorded greetings get the full robot effect.') : t('Recorded greetings get the full robot effect (deep, metallic, echo). The built-in voice speaks deeper and slower.')}</p>}
+      <label className="label" htmlFor="voice-rate">{t('Speed')}</label>
       <input id="voice-rate" type="range" min="0.8" max="1.3" step="0.05" style={{ '--at': ((s.rate - 0.8) / 0.5) * 100 + '%' }} value={s.rate} onChange={e => update({ rate: Number(e.target.value) })} />
       <div className="row">
-        <button className="btn btn-sm" onClick={() => speak('Hello! I am Ask TAG. Your first call today is at eleven.', { force: true })}><Icon name="speaker" />Test voice</button>
-        {perm === 'default' && <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPerm)}><Icon name="bell" />Allow desktop alerts</button>}
-        {perm === 'granted' && <span className="hint">Desktop alerts on</span>}
+        <button className="btn btn-sm" onClick={() => speak('Hello! I am Ask TAG. Your first call today is at eleven.', { force: true })}><Icon name="speaker" />{t('Test voice')}</button>
+        {perm === 'default' && <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPerm)}><Icon name="bell" />{t('Allow desktop alerts')}</button>}
+        {perm === 'granted' && <span className="hint">{t('Desktop alerts on')}</span>}
       </div>
     </div>
   );

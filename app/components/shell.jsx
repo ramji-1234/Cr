@@ -82,7 +82,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
   const facebook = path === '/sources' && search.get('app') === 'facebook';
   const connect = admin ? [
     { href: '/sources', label: t('Lead sources'), icon: 'bolt', on: path === '/sources' && !facebook },
-    { href: '/sources?app=facebook', label: 'Facebook & Instagram', icon: 'meta', on: facebook },
+    { href: '/sources?app=facebook', label: t('Facebook & Instagram'), icon: 'meta', on: facebook },
     { href: '/channels', label: t('WhatsApp, email & SMS'), icon: 'whatsapp', on: path === '/channels' },
   ] : [];
   const manage = [
@@ -126,7 +126,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
           <aside id="app-menu" className={'sidebar' + (menuOpen ? ' open' : '')} onClick={e => { if (e.target.closest('a')) setMenuOpen(false); }}>
             <button className="menu-close" onClick={() => setMenuOpen(false)} aria-label={t('Close menu')}><Icon name="x" /></button>
             <Link href="/" className="brand"><BrandMark /><span><CrmWord /><small>{user.hasLogo && <img className="co-logo" src={`/api/company/logo?v=${new Date(user.logoUpdatedAt).getTime()}`} alt="" />}{user.companyName}</small></span></Link>
-            {user.panelLink && <Link href="/admin" className="nav-head admin-link"><Icon name="shield" /><span className="txt">Admin panel</span></Link>}
+            {user.panelLink && <Link href="/admin" className="nav-head admin-link"><Icon name="shield" /><span className="txt">{t('Admin panel')}</span></Link>}
             {sections.map(({ id, title, icon, items }) => {
               const open = section === id;
               return (

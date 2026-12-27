@@ -3,10 +3,11 @@ import { ChancePill } from '@/app/components/chance';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Icon from '../../components/icons';
-import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, useSession, useToast } from '../../components/ui';
-import { SOURCES, TagChip, showSource } from '../lead-tags';
+import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, useSession, useToast, useT } from '../../components/ui';
+import { SOURCES, TagChip, showSource, sourceText } from '../lead-tags';
 import { Duplicates, MergeDialog } from './merge';
 import { setupOf } from '@/lib/industries';
+import { dateLang } from '@/lib/i18n/languages';
 
 const PAGE = 100;
 const CALLBACK = [
@@ -45,6 +46,7 @@ async function download(path, body) {
 }
 
 export default function Leads() {
+  const t = useT();
   const STATUSES = useStages();
   const user = useSession();
   const toast = useToast();
@@ -120,7 +122,7 @@ export default function Leads() {
     try {
       const { changed } = await api('/api/leads/bulk', { method: 'POST', body: { ids: [...picked], action, value } });
       setDialog(null);
-      toast(`${label}: ${changed} lead${changed === 1 ? '' : 's'}`);
+      toast(t(changed === 1 ? '{label}: {changed} lead' : '{label}: {changed} leads', { label, changed }));
       if (action === 'delete') setPicked(new Set());
       await load();
     } catch (e) { toast(e.message, true); }
@@ -129,132 +131,132 @@ export default function Leads() {
     try { await download('/api/leads/export', { ids: [...picked], format }); } catch (e) { toast(e.message, true); }
   }
 
-  if (leads === null) return <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> Loading leads…</div>;
+  if (leads === null) return <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> {t('Loading leads…')}</div>;
 
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Leads</div>
-          <h1>All leads</h1>
-          <p>Search, filter and change many leads at once. {admin ? 'You see everyone’s leads.' : 'You see the leads assigned to you.'}</p>
+          <div className="eyebrow">{t('Leads')}</div>
+          <h1>{t('All leads')}</h1>
+          <p>{t(admin ? 'Search, filter and change many leads at once. You see everyone’s leads.' : 'Search, filter and change many leads at once. You see the leads assigned to you.')}</p>
         </div>
         <div className="row-gap">
-          <button className="btn" onClick={() => setShowDupes(true)}><Icon name="merge" />Find duplicates</button>
+          <button className="btn" onClick={() => setShowDupes(true)}><Icon name="merge" />{t('Find duplicates')}</button>
           {user.perms?.export && <ExportMenu />}
-          <Link className="btn btn-primary" href="/import"><Icon name="upload" />Import</Link>
+          <Link className="btn btn-primary" href="/import"><Icon name="upload" />{t('Import')}</Link>
         </div>
       </div>
-      {error && <div className="notice danger" style={{ marginBottom: 14 }}><Icon name="alert" /><div className="grow">{error}</div></div>}
+      {error && <div className="notice danger" style={{ marginBottom: 14 }}><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>}
 
       <div className="card leads-card">
         <div className="filter-bar">
           <div className="search grow">
             <Icon name="search" />
-            <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, number, email, tag, city…" aria-label="Search leads" />
+            <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder={t('Search name, number, email, tag, city…')} aria-label={t('Search leads')} />
           </div>
-          <select className="select" value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
-            <option value="">All stages</option>
-            {STATUSES.map(s => <option key={s.id} value={s.id}>{s.id}</option>)}
+          <select className="select" value={status} onChange={e => setStatus(e.target.value)} aria-label={t('Status')}>
+            <option value="">{t('All stages')}</option>
+            {STATUSES.map(s => <option key={s.id} value={s.id}>{t(s.id)}</option>)}
           </select>
-          <select className="select" value={source} onChange={e => setSource(e.target.value)} aria-label="Source">
-            <option value="">All sources</option>
-            {sources.map(s => <option key={s} value={s}>{s}</option>)}
-            <option value="—">No source</option>
+          <select className="select" value={source} onChange={e => setSource(e.target.value)} aria-label={t('Source')}>
+            <option value="">{t('All sources')}</option>
+            {sources.map(s => <option key={s} value={s}>{sourceText(t, s)}</option>)}
+            <option value="—">{t('No source')}</option>
           </select>
-          <select className="select" value={tag} onChange={e => setTag(e.target.value)} aria-label="Tag">
-            <option value="">All tags</option>
+          <select className="select" value={tag} onChange={e => setTag(e.target.value)} aria-label={t('Tag')}>
+            <option value="">{t('All tags')}</option>
             {tags.map(t => <option key={t} value={t}>{t}</option>)}
-            <option value="—">No tags</option>
+            <option value="—">{t('No tags')}</option>
           </select>
           {admin && teamOn && team.length > 1 && (
-            <select className="select" value={owner} onChange={e => setOwner(e.target.value)} aria-label="Assigned to">
-              <option value="">Everyone</option>
+            <select className="select" value={owner} onChange={e => setOwner(e.target.value)} aria-label={t('Assigned to')}>
+              <option value="">{t('Everyone')}</option>
               {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-              <option value="—">Unassigned</option>
+              <option value="—">{t('Unassigned')}</option>
             </select>
           )}
-          <select className="select" value={callback} onChange={e => setCallback(e.target.value)} aria-label="Callback">
-            {CALLBACK.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          <select className="select" value={callback} onChange={e => setCallback(e.target.value)} aria-label={t('Callback')}>
+            {CALLBACK.map(c => <option key={c.id} value={c.id}>{t(c.label)}</option>)}
           </select>
-          <select className="select" value={chance} onChange={e => setChance(e.target.value)} aria-label="Chance of converting">
-            {CHANCE.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          <select className="select" value={chance} onChange={e => setChance(e.target.value)} aria-label={t('Chance of converting')}>
+            {CHANCE.map(c => <option key={c.id} value={c.id}>{t(c.label)}</option>)}
           </select>
-          {filtersOn && <button className="btn btn-ghost btn-sm" onClick={clear}><Icon name="x" />Clear</button>}
+          {filtersOn && <button className="btn btn-ghost btn-sm" onClick={clear}><Icon name="x" />{t('Clear')}</button>}
         </div>
 
         {picked.size > 0 && (
-          <div className="bulk-bar rise" role="toolbar" aria-label="Actions for selected leads">
-            <strong>{picked.size} selected</strong>
-            {!allPicked && filtered.length > picked.size && <button className="link-btn" onClick={toggleAll}>Select all {filtered.length.toLocaleString()}</button>}
+          <div className="bulk-bar rise" role="toolbar" aria-label={t('Actions for selected leads')}>
+            <strong>{t('{size} selected', { size: picked.size })}</strong>
+            {!allPicked && filtered.length > picked.size && <button className="link-btn" onClick={toggleAll}>{t('Select all {n}', { n: filtered.length.toLocaleString() })}</button>}
             <span className="grow" />
-            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'status' })}>Change stage</button>
-            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'addTag' })}><Icon name="tag" />Add tag</button>
-            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'removeTag' })}>Remove tag</button>
-            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'source' })}><Icon name="globe" />Source</button>
-            {admin && teamOn && <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'assign' })}><Icon name="users" />Assign</button>}
+            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'status' })}>{t('Change stage')}</button>
+            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'addTag' })}><Icon name="tag" />{t('Add tag')}</button>
+            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'removeTag' })}>{t('Remove tag')}</button>
+            <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'source' })}><Icon name="globe" />{t('Source')}</button>
+            {admin && teamOn && <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'assign' })}><Icon name="users" />{t('Assign')}</button>}
             <button className="btn btn-sm btn-wa" onClick={() => setDialog({ kind: 'whatsapp' })}><Icon name="whatsapp" />WhatsApp</button>
-            {user.perms?.export && <button className="btn btn-sm" onClick={() => exportPicked('xlsx')}><Icon name="download" />Export</button>}
-            {picked.size >= 2 && picked.size <= 10 && <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'merge' })}><Icon name="merge" />Merge</button>}
-            {user.perms?.delete && <button className="btn btn-sm btn-danger" onClick={() => setDialog({ kind: 'delete' })}><Icon name="trash" />Delete</button>}
-            <button className="icon-btn" onClick={() => setPicked(new Set())} aria-label="Clear selection"><Icon name="x" /></button>
+            {user.perms?.export && <button className="btn btn-sm" onClick={() => exportPicked('xlsx')}><Icon name="download" />{t('Export')}</button>}
+            {picked.size >= 2 && picked.size <= 10 && <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'merge' })}><Icon name="merge" />{t('Merge')}</button>}
+            {user.perms?.delete && <button className="btn btn-sm btn-danger" onClick={() => setDialog({ kind: 'delete' })}><Icon name="trash" />{t('Delete')}</button>}
+            <button className="icon-btn" onClick={() => setPicked(new Set())} aria-label={t('Clear selection')}><Icon name="x" /></button>
           </div>
         )}
 
         {leads.length === 0 ? (
-          <Empty icon="upload" title="No leads yet" action={<Link className="btn btn-primary" href="/import">Import leads</Link>}>Import an Excel sheet, PDF, photo or contacts to get started.</Empty>
+          <Empty icon="upload" title={t('No leads yet')} action={<Link className="btn btn-primary" href="/import">{t('Import leads')}</Link>}>{t('Import an Excel sheet, PDF, photo or contacts to get started.')}</Empty>
         ) : (
           <div className="table-wrap leads-table">
             <table className="grid">
               <thead>
                 <tr>
-                  <th className="check"><input type="checkbox" checked={allPicked} onChange={toggleAll} aria-label="Select all shown leads" /></th>
-                  <th>Name</th><th>Phone</th><th>Stage</th><th>Chance</th><th className="hide-sm">Source</th><th>Tags</th>{fieldCols.map(f => <th key={f.label} className="hide-sm">{f.label}</th>)}
-                  {admin && <th className="hide-sm">Assigned</th>}
-                  <th>Callback</th><th className="hide-sm num">Calls</th><th className="hide-sm">Added</th>
+                  <th className="check"><input type="checkbox" checked={allPicked} onChange={toggleAll} aria-label={t('Select all shown leads')} /></th>
+                  <th>{t('Name')}</th><th>{t('Phone')}</th><th>{t('Stage')}</th><th>{t('Chance')}</th><th className="hide-sm">{t('Source')}</th><th>{t('Tags')}</th>{fieldCols.map(f => <th key={f.label} className="hide-sm">{t(f.label)}</th>)}
+                  {admin && <th className="hide-sm">{t('Assigned')}</th>}
+                  <th>{t('Callback')}</th><th className="hide-sm num">{t('Calls')}</th><th className="hide-sm">{t('Added')}</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.slice(0, shown).map(l => (
                   <tr key={l.id} className={picked.has(l.id) ? 'on' : ''}>
-                    <td className="check"><input type="checkbox" checked={picked.has(l.id)} onChange={() => toggle(l.id)} aria-label={'Select ' + l.name} /></td>
+                    <td className="check"><input type="checkbox" checked={picked.has(l.id)} onChange={() => toggle(l.id)} aria-label={t('Select {name}', { name: l.name })} /></td>
                     <td><Link className="lead-cell" href={`/?lead=${l.id}`}><Avatar name={l.name} size="sm" /><span><strong>{l.name}</strong>{l.email && <small>{l.email}</small>}</span></Link></td>
-                    <td className="num nowrap">{l.phone}{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag" title={l.dnd ? 'On DND' : 'Asked not to be contacted'}>{l.dnd ? 'DND' : 'STOP'}</span>}</td>
+                    <td className="num nowrap">{l.phone}{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag" title={l.dnd ? t('On DND') : t('Asked not to be contacted')}>{l.dnd ? 'DND' : 'STOP'}</span>}</td>
                     <td><StatusPill status={l.status} /></td>
                     <td>{l.chance != null ? <ChancePill value={l.chance} /> : <span className="hint">—</span>}</td>
-                    <td className="hide-sm">{showSource(l.source) || <span className="hint">—</span>}</td>
+                    <td className="hide-sm">{sourceText(t, l.source) || <span className="hint">—</span>}</td>
                     <td><span className="cell-tags">{(l.tags ?? []).slice(0, 3).map(t => <TagChip key={t} tag={t} />)}{(l.tags?.length ?? 0) > 3 && <em>+{l.tags.length - 3}</em>}</span></td>
-                    {fieldCols.map(f => <td key={f.label} className="hide-sm">{l.details?.[f.label] || <span className="hint">—</span>}</td>)}
-                    {admin && <td className="hide-sm nowrap">{l.assignedName || <span className="hint">Unassigned</span>}</td>}
+                    {fieldCols.map(f => <td key={f.label} className="hide-sm">{(f.type === 'select' ? t(l.details?.[f.label]) : l.details?.[f.label]) || <span className="hint">—</span>}</td>)}
+                    {admin && <td className="hide-sm nowrap">{l.assignedName || <span className="hint">{t('Unassigned')}</span>}</td>}
                     <td className="nowrap">{l.nextCallAt ? <span className={new Date(l.nextCallAt) < new Date() ? 'due-late' : ''}>{relativeTime(l.nextCallAt)}</span> : <span className="hint">—</span>}</td>
                     <td className="hide-sm num">{l.calls || 0}</td>
-                    <td className="hide-sm nowrap hint">{new Date(l.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
+                    <td className="hide-sm nowrap hint">{new Date(l.createdAt).toLocaleDateString(dateLang(), { day: 'numeric', month: 'short' })}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {!filtered.length && <p className="hint" style={{ padding: 18 }}>No leads match these filters. <button className="link-btn" onClick={clear}>Clear filters</button></p>}
+            {!filtered.length && <p className="hint" style={{ padding: 18 }}>{t('No leads match these filters.')} <button className="link-btn" onClick={clear}>{t('Clear filters')}</button></p>}
           </div>
         )}
         <div className="list-foot">
-          Showing {Math.min(shown, filtered.length).toLocaleString()} of {filtered.length.toLocaleString()}{filtersOn ? ` matching (${leads.length.toLocaleString()} total)` : ''}
-          {filtered.length > shown && <button className="btn btn-sm" onClick={() => setShown(s => s + PAGE * 5)}>Show more</button>}
+          {t('Showing {min} of {n}', { min: Math.min(shown, filtered.length).toLocaleString(), n: filtered.length.toLocaleString() })}{filtersOn ? ` ${t('matching ({n} total)', { n: leads.length.toLocaleString() })}` : ''}
+          {filtered.length > shown && <button className="btn btn-sm" onClick={() => setShown(s => s + PAGE * 5)}>{t('Show more')}</button>}
         </div>
       </div>
 
-      {dialog?.kind === 'status' && <StatusDialog count={picked.size} onClose={() => setDialog(null)} onPick={s => bulk('status', s, `Moved to ${s}`)} />}
-      {dialog?.kind === 'addTag' && <TextDialog title={`Add a tag to ${picked.size} leads`} label="Tag" list={tags} placeholder="e.g. Hot, NRI, Diwali offer" max={30}
-        button="Add tag" onClose={() => setDialog(null)} onSave={v => bulk('addTag', v, `Tag “${v}” added`)} />}
-      {dialog?.kind === 'removeTag' && <PickDialog title={`Remove a tag from ${picked.size} leads`} options={[...new Set(pickedLeads.flatMap(l => l.tags ?? []))]}
-        empty="None of the selected leads have tags." button="Remove tag" onClose={() => setDialog(null)} onSave={v => bulk('removeTag', v, `Tag “${v}” removed`)} />}
-      {dialog?.kind === 'source' && <TextDialog title={`Set the source of ${picked.size} leads`} label="Source" list={[...new Set([...SOURCES, ...sources])]} placeholder="e.g. Facebook ad"
-        max={60} allowEmpty button="Save source" onClose={() => setDialog(null)} onSave={v => bulk('source', v, v ? `Source set to ${v}` : 'Source cleared')} />}
-      {dialog?.kind === 'assign' && <PickDialog title={`Assign ${picked.size} leads to`} options={team.map(m => ({ value: m.id, label: m.name }))} extra={{ value: null, label: 'Nobody (unassigned)' }}
-        button="Assign" onClose={() => setDialog(null)} onSave={(v, label) => bulk('assign', v, `Assigned to ${label}`)} />}
+      {dialog?.kind === 'status' && <StatusDialog count={picked.size} onClose={() => setDialog(null)} onPick={s => bulk('status', s, t('Moved to {s}', { s: t(s) }))} />}
+      {dialog?.kind === 'addTag' && <TextDialog title={t('Add a tag to {size} leads', { size: picked.size })} label={t('Tag')} list={tags} placeholder={t('e.g. Hot, NRI, Diwali offer')} max={30}
+        button={t('Add tag')} onClose={() => setDialog(null)} onSave={v => bulk('addTag', v, t('Tag “{v}” added', { v }))} />}
+      {dialog?.kind === 'removeTag' && <PickDialog title={t('Remove a tag from {size} leads', { size: picked.size })} options={[...new Set(pickedLeads.flatMap(l => l.tags ?? []))]}
+        empty={t('None of the selected leads have tags.')} button={t('Remove tag')} onClose={() => setDialog(null)} onSave={v => bulk('removeTag', v, t('Tag “{v}” removed', { v }))} />}
+      {dialog?.kind === 'source' && <TextDialog title={t('Set the source of {size} leads', { size: picked.size })} label={t('Source')} list={[...new Set([...SOURCES, ...sources])]} placeholder={t('e.g. Facebook ad')}
+        max={60} allowEmpty button={t('Save source')} onClose={() => setDialog(null)} onSave={v => bulk('source', v, v ? t('Source set to {v}', { v }) : t('Source cleared'))} />}
+      {dialog?.kind === 'assign' && <PickDialog title={t('Assign {size} leads to', { size: picked.size })} options={team.map(m => ({ value: m.id, label: m.name }))} extra={{ value: null, label: t('Nobody (unassigned)') }}
+        button={t('Assign')} onClose={() => setDialog(null)} onSave={(v, label) => bulk('assign', v, t('Assigned to {label}', { label }))} />}
       {dialog?.kind === 'delete' && (
-        <Modal title={`Delete ${picked.size} lead${picked.size === 1 ? '' : 's'}?`} onClose={() => setDialog(null)}>
-          <p>Their call history, reminders and brochure records go too. This can’t be undone. You may want to <button className="link-btn" onClick={() => exportPicked('xlsx')}>export them first</button>.</p>
-          <div className="row"><button className="btn" onClick={() => setDialog(null)}>Cancel</button><button className="btn btn-danger" onClick={() => bulk('delete', null, 'Deleted')}><Icon name="trash" />Delete</button></div>
+        <Modal title={t(picked.size === 1 ? 'Delete {size} lead?' : 'Delete {size} leads?', { size: picked.size })} onClose={() => setDialog(null)}>
+          <p>{t.rich('Their call history, reminders and brochure records go too. This can’t be undone. You may want to {button}.', { button: <button className="link-btn" onClick={() => exportPicked('xlsx')}>{t('export them first')}</button> })}</p>
+          <div className="row"><button className="btn" onClick={() => setDialog(null)}>{t('Cancel')}</button><button className="btn btn-danger" onClick={() => bulk('delete', null, t('Deleted'))}><Icon name="trash" />{t('Delete')}</button></div>
         </Modal>
       )}
       {dialog?.kind === 'whatsapp' && <WhatsAppQueue leads={pickedLeads} user={user} onClose={() => setDialog(null)} />}
@@ -265,15 +267,16 @@ export default function Leads() {
 }
 
 function ExportMenu() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className="menu-wrap">
-      <button className="btn" onClick={() => setOpen(o => !o)} aria-expanded={open}><Icon name="download" />Export</button>
+      <button className="btn" onClick={() => setOpen(o => !o)} aria-expanded={open}><Icon name="download" />{t('Export')}</button>
       {open && (
         <div className="menu rise" onMouseLeave={() => setOpen(false)}>
-          <a href="/api/leads/export?format=xlsx" onClick={() => setOpen(false)}><Icon name="table" />All leads as Excel</a>
-          <a href="/api/leads/export?format=csv" onClick={() => setOpen(false)}><Icon name="file" />All leads as CSV</a>
-          <small>To export some, select them first.</small>
+          <a href="/api/leads/export?format=xlsx" onClick={() => setOpen(false)}><Icon name="table" />{t('All leads as Excel')}</a>
+          <a href="/api/leads/export?format=csv" onClick={() => setOpen(false)}><Icon name="file" />{t('All leads as CSV')}</a>
+          <small>{t('To export some, select them first.')}</small>
         </div>
       )}
     </div>
@@ -281,32 +284,35 @@ function ExportMenu() {
 }
 
 function StatusDialog({ count, onClose, onPick }) {
+  const t = useT();
   const STATUSES = useStages();
   return (
-    <Modal title={`Move ${count} lead${count === 1 ? '' : 's'} to a stage`} onClose={onClose}>
+    <Modal title={t(count === 1 ? 'Move {count} lead to a stage' : 'Move {count} leads to a stage', { count })} onClose={onClose}>
       <div className="outcomes compact">
-        {STATUSES.map(s => <button key={s.id} className="outcome" onClick={() => onPick(s.id)}><span className="dot" style={{ background: s.color }} />{s.id}</button>)}
+        {STATUSES.map(s => <button key={s.id} className="outcome" onClick={() => onPick(s.id)}><span className="dot" style={{ background: s.color }} />{t(s.id)}</button>)}
       </div>
-      <div className="row"><button className="btn" onClick={onClose}>Cancel</button></div>
+      <div className="row"><button className="btn" onClick={onClose}>{t('Cancel')}</button></div>
     </Modal>
   );
 }
 
 function TextDialog({ title, label, list, placeholder, max, button, allowEmpty, onClose, onSave }) {
+  const t = useT();
   const [value, setValue] = useState('');
   return (
     <Modal title={title} onClose={onClose}>
       <form method="post" onSubmit={e => { e.preventDefault(); if (value.trim() || allowEmpty) onSave(value.trim()); }}>
         <label className="label" htmlFor="bulk-text">{label}</label>
         <input id="bulk-text" className="input" list="bulk-list" value={value} onChange={e => setValue(e.target.value)} maxLength={max} placeholder={placeholder} autoFocus />
-        <datalist id="bulk-list">{list.map(x => <option key={x} value={x} />)}</datalist>
-        <div className="row"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!value.trim() && !allowEmpty}>{button}</button></div>
+        <datalist id="bulk-list">{list.map(x => <option key={x} value={x}>{t(x) === x ? undefined : t(x)}</option>)}</datalist>
+        <div className="row"><button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button><button className="btn btn-primary" disabled={!value.trim() && !allowEmpty}>{button}</button></div>
       </form>
     </Modal>
   );
 }
 
 function PickDialog({ title, options, extra, empty, button, onClose, onSave }) {
+  const t = useT();
   const items = [...options.map(o => (typeof o === 'string' ? { value: o, label: o } : o)), ...(extra ? [extra] : [])];
   const [value, setValue] = useState(items[0]?.value);
   return (
@@ -320,7 +326,7 @@ function PickDialog({ title, options, extra, empty, button, onClose, onSave }) {
           ))}
         </div>
       )}
-      <div className="row"><button className="btn" onClick={onClose}>Cancel</button>
+      <div className="row"><button className="btn" onClick={onClose}>{t('Cancel')}</button>
         {items.length > 0 && <button className="btn btn-primary" onClick={() => onSave(value, items.find(o => o.value === value)?.label)}>{button}</button>}</div>
     </Modal>
   );
@@ -329,6 +335,7 @@ function PickDialog({ title, options, extra, empty, button, onClose, onSave }) {
 // WhatsApp doesn't allow sending to many people automatically without the paid Business API,
 // so this opens each chat in turn with the message filled in; you press send in WhatsApp.
 function WhatsAppQueue({ leads, user, onClose }) {
+  const t = useT();
   const [text, setText] = useState(`Hi {name} 🙏\n\nThis is ${user.name.split(' ')[0]} from ${user.companyName}. `);
   const [index, setIndex] = useState(-1);
   const current = leads[index];
@@ -340,28 +347,28 @@ function WhatsAppQueue({ leads, user, onClose }) {
     window.open(`https://wa.me/${waNumber(leads[i].phone)}?text=${encodeURIComponent(message(leads[i]))}`, '_blank', 'noopener');
   }
   return (
-    <Modal title={`WhatsApp ${leads.length} lead${leads.length === 1 ? '' : 's'}`} onClose={onClose} wide>
+    <Modal title={t(leads.length === 1 ? 'WhatsApp {n} lead' : 'WhatsApp {n} leads', { n: leads.length })} onClose={onClose} wide>
       {index < 0 ? (
         <>
-          <label className="label" htmlFor="wa-text">Message <span className="hint">({'{name}'} becomes each person’s first name)</span></label>
+          <label className="label" htmlFor="wa-text">{t.rich('Message {x}', { x: <span className="hint">{t('({name} becomes each person’s first name)')}</span> })}</label>
           <textarea id="wa-text" className="textarea" rows={6} value={text} onChange={e => setText(e.target.value)} maxLength={1500} />
-          <p className="hint" style={{ marginTop: 8 }}><Icon name="info" size={13} /> WhatsApp opens one chat at a time with this message typed in. Press send there, come back and click <b>Next</b>. Sending automatically to many people needs the WhatsApp Business API (coming later).</p>
-          <div className="row"><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-wa" disabled={!text.trim()} onClick={next}><Icon name="whatsapp" />Start with {leads[0].name.split(' ')[0]}</button></div>
+          <p className="hint" style={{ marginTop: 8 }}><Icon name="info" size={13} /> {t.rich('WhatsApp opens one chat at a time with this message typed in. Press send there, come back and click {b}. Sending automatically to many people needs the WhatsApp Business API (coming later).', { b: <b>{t('Next')}</b> })}</p>
+          <div className="row"><button className="btn" onClick={onClose}>{t('Cancel')}</button><button className="btn btn-wa" disabled={!text.trim()} onClick={next}><Icon name="whatsapp" />{t('Start with {name}', { name: leads[0].name.split(' ')[0] })}</button></div>
         </>
       ) : index < leads.length ? (
         <>
           <div className="wa-progress"><span style={{ width: `${((index + 1) / leads.length) * 100}%` }} /></div>
-          <p><b>{index + 1} of {leads.length}:</b> WhatsApp opened for <b>{current.name}</b> ({current.phone}). Send it there, then come back.</p>
+          <p>{t.rich('{b} WhatsApp opened for {name} ({phone}). Send it there, then come back.', { b: <b>{t('{n} of {n2}:', { n: index + 1, n2: leads.length })}</b>, name: <b>{current.name}</b>, phone: current.phone })}</p>
           <div className="row">
-            <button className="btn" onClick={onClose}>Stop here</button>
-            <button className="btn" onClick={() => window.open(`https://wa.me/${waNumber(current.phone)}?text=${encodeURIComponent(message(current))}`, '_blank', 'noopener')}>Open again</button>
-            <button className="btn btn-wa" onClick={next}><Icon name="arrow" />{index + 1 < leads.length ? `Next: ${leads[index + 1].name.split(' ')[0]}` : 'Finish'}</button>
+            <button className="btn" onClick={onClose}>{t('Stop here')}</button>
+            <button className="btn" onClick={() => window.open(`https://wa.me/${waNumber(current.phone)}?text=${encodeURIComponent(message(current))}`, '_blank', 'noopener')}>{t('Open again')}</button>
+            <button className="btn btn-wa" onClick={next}><Icon name="arrow" />{index + 1 < leads.length ? t('Next: {name}', { name: leads[index + 1].name.split(' ')[0] }) : t('Finish')}</button>
           </div>
         </>
       ) : (
         <>
-          <p><Icon name="check" size={16} /> Done. You went through all {leads.length} chats.</p>
-          <div className="row"><button className="btn btn-primary" onClick={onClose}>Close</button></div>
+          <p><Icon name="check" size={16} /> {t('Done. You went through all {n} chats.', { n: leads.length })}</p>
+          <div className="row"><button className="btn btn-primary" onClick={onClose}>{t('Close')}</button></div>
         </>
       )}
     </Modal>

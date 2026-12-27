@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useT } from '@/app/components/ui';
+import { dateLang } from '@/lib/i18n/languages';
 
 // Small hand-drawn SVG charts (no chart library), sized to their card.
 // Colours were checked for colour-blind readers; every chart also has a table view on the page.
@@ -47,8 +49,8 @@ const Gloss = ({ id }) => (
   <defs><linearGradient id={id}><stop offset="0" stopColor="#fff" stopOpacity=".12" /><stop offset=".22" stopColor="#fff" stopOpacity=".5" /><stop offset=".48" stopColor="#fff" stopOpacity=".06" /><stop offset="1" stopColor="#000a3c" stopOpacity=".2" /></linearGradient></defs>
 );
 
-const monthShort = key => new Date(key + '-01T00:00').toLocaleDateString(undefined, { month: 'short' });
-const monthLong = key => new Date(key + '-01T00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const monthShort = key => new Date(key + '-01T00:00').toLocaleDateString(dateLang(), { month: 'short' });
+const monthLong = key => new Date(key + '-01T00:00').toLocaleDateString(dateLang(), { month: 'long', year: 'numeric' });
 
 // data: [{ month: 'YYYY-MM', …values }]. series: [{ key, label, color, negColor? }].
 // format(value, short) turns a value into text. signed: values can be below zero (profit and loss).
@@ -184,6 +186,7 @@ export function Spark({ values, color = SERIES.blue }) {
 // Shares of a whole: at most five slices, the biggest first, the rest folded into "Other". rows: [{ label, value }].
 const SLICES = [SERIES.blue, SERIES.orange, SERIES.teal, SERIES.violet];
 export function Donut({ rows, format, centre, label }) {
+  const t = useT();
   const [hover, setHover] = useState(null);
   const sorted = rows.filter(r => r.value > 0).sort((a, b) => b.value - a.value);
   const rest = sorted.slice(4).reduce((a, r) => a + r.value, 0);
@@ -195,7 +198,7 @@ export function Donut({ rows, format, centre, label }) {
     const inUse = new Set([...kept.current].filter(([n]) => names.has(n)).map(([, c]) => c));
     kept.current.set(r.label, SLICES.find(c => !inUse.has(c)));
   }
-  const parts = [...shownRows.map(r => ({ ...r, color: kept.current.get(r.label) })), ...(rest ? [{ label: 'Other', value: rest, color: '#8b857d' }] : [])];
+  const parts = [...shownRows.map(r => ({ ...r, color: kept.current.get(r.label) })), ...(rest ? [{ label: t('Other'), value: rest, color: '#8b857d' }] : [])];
   const total = parts.reduce((a, p) => a + p.value, 0);
   const R = 62, C = 2 * Math.PI * R;
   let start = 0;
@@ -224,7 +227,8 @@ export function Donut({ rows, format, centre, label }) {
 const HEAT = ['#d3dbea', '#b7c9ec', '#8fb0ec', '#628fe6', '#3a6fdb', '#1f55c0', '#153c8c'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const hourShort = h => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`;
-export function Heatmap({ cells, value, text, label, low, high, none = 'no calls' }) {
+export function Heatmap({ cells, value, text, label, low, high, none }) {
+  const t = useT();
   const [hover, setHover] = useState(null);
   const hours = cells.map(c => c.hour), first = Math.min(9, ...hours), last = Math.max(18, ...hours);
   const cols = Array.from({ length: last - first + 1 }, (_, i) => first + i);
@@ -235,7 +239,7 @@ export function Heatmap({ cells, value, text, label, low, high, none = 'no calls
         <div className="heat-grid" style={{ gridTemplateColumns: `38px repeat(${cols.length}, minmax(22px, 1fr))` }} onPointerLeave={() => setHover(null)}>
           <span />{cols.map(h => <span key={h} className="heat-h">{hourShort(h)}</span>)}
           {WEEKDAYS.map((name, i) => [
-            <span key={name} className="heat-d">{name}</span>,
+            <span key={name} className="heat-d">{t(name)}</span>,
             ...cols.map(h => {
               const c = at(i + 1, h), v = c ? value(c) : null;
               return <i key={name + h} className={(hover?.key === name + h ? 'on ' : '') + (v === null ? 'none' : '')} style={v === null ? undefined : { background: HEAT[Math.min(6, Math.floor(v * 6.999))] }}
@@ -245,7 +249,7 @@ export function Heatmap({ cells, value, text, label, low, high, none = 'no calls
         </div>
       </div>
       <div className="heat-foot">
-        <span className="hint" aria-live="polite">{hover ? <><b>{hover.name}, {hourShort(hover.h)}m–{hourShort((hover.h + 1) % 24)}m</b> · {hover.c ? text(hover.c) : none}</> : 'Point at a square to read it.'}</span>
+        <span className="hint" aria-live="polite">{hover ? <><b>{t(hover.name)}, {hourShort(hover.h)}m–{hourShort((hover.h + 1) % 24)}m</b> · {hover.c ? text(hover.c) : none ?? t('no calls')}</> : t('Point at a square to read it.')}</span>
         <span className="heat-key">{low}{HEAT.map(c => <i key={c} style={{ background: c }} />)}{high}</span>
       </div>
     </div>

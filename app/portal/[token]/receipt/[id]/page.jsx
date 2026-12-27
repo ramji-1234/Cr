@@ -5,12 +5,18 @@ import { logPortal, portalByToken, portalUnlocked } from '@/lib/portal';
 import { isId } from '@/lib/sales';
 import { ReceiptSheet } from '../../../../components/doc-sheet';
 import PrintBar from '../../../../components/print-bar';
+import { guestLang } from '@/lib/i18n/server';
+import { I18nProvider } from '@/app/components/ui';
 
 // A payment receipt from the customer's portal (only payments on the portal's own deal).
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Receipt', robots: { index: false, follow: false } };
+export async function generateMetadata({ params, searchParams }) {
+  const portal = await portalByToken((await params).token);
+  const { t } = await guestLang(portal?.companyId, searchParams);
+  return { title: t('Receipt'), robots: { index: false, follow: false } };
+}
 
-export default async function PortalReceipt({ params }) {
+export default async function PortalReceipt({ params, searchParams }) {
   const { token, id } = await params;
   const portal = await portalByToken(token);
   if (!portal || !isId(id) || !(await portalUnlocked(portal))) notFound();
@@ -23,10 +29,11 @@ export default async function PortalReceipt({ params }) {
   await logPortal(portal, 'receipt', p.receiptNumber);
   const billing = await billingOf(portal.companyId);
   const deal = { id: portal.dealId, title: portal.title };
+  const { t, lang, dict, other } = await guestLang(portal.companyId, searchParams);
   return (
     <main className="print-page public">
-      <PrintBar back={`/portal/${token}`}>Receipt {p.receiptNumber}</PrintBar>
-      <ReceiptSheet payment={{ ...p, customerName: portal.accountName || portal.leadName || portal.title }} deal={deal} billing={billing}
+      <I18nProvider lang={lang} dict={dict}><PrintBar other={other} back={`/portal/${token}`}>{t('Receipt {receiptNumber}', { receiptNumber: p.receiptNumber })}</PrintBar></I18nProvider>
+      <ReceiptSheet t={t} lang={lang} payment={{ ...p, customerName: portal.accountName || portal.leadName || portal.title }} deal={deal} billing={billing}
         logoUrl={billing.hasLogo ? `/portal/${token}/logo` : null} />
     </main>
   );

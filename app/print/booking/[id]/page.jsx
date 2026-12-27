@@ -5,13 +5,16 @@ import { billingOf, scheduleFor } from '@/lib/after-sale';
 import { findBooking } from '@/lib/realty';
 import { BookingSheet } from '../../../components/booking-sheet';
 import PrintBar from '../../../components/print-bar';
+import { guestDict, pageLang, serverT, titleIn } from '@/lib/i18n/server';
+import { I18nProvider } from '@/app/components/ui';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Booking form · TAG CRM', robots: { index: false } };
+export const generateMetadata = titleIn('Booking form', { robots: { index: false } });
 
 export default async function PrintBooking({ params }) {
   const user = await currentUser();
   if (!user) redirect('/login');
+  const lang = await pageLang(user), t = serverT(lang);
   const { id } = await params;
   const booking = await findBooking(user, id);
   if (!booking) notFound();
@@ -21,8 +24,8 @@ export default async function PrintBooking({ params }) {
   ]);
   return (
     <main className="print-page">
-      <PrintBar back={`/deals/${booking.dealId}`}>Booking form {booking.number} · choose “Save as PDF” in the print window to get a PDF.</PrintBar>
-      <BookingSheet booking={booking} billing={billing} schedule={schedule} rera={p?.rera}
+      <I18nProvider lang={lang} dict={guestDict(lang)}><PrintBar back={`/deals/${booking.dealId}`}>{t('Booking form {number} · choose “Save as PDF” in the print window to get a PDF.', { number: booking.number })}</PrintBar></I18nProvider>
+      <BookingSheet t={t} lang={lang} booking={booking} billing={billing} schedule={schedule} rera={p?.rera}
         logoUrl={billing.hasLogo ? `/api/company/logo?v=${new Date(billing.logoAt).getTime()}` : null} />
     </main>
   );

@@ -2,12 +2,12 @@ import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
 import { autopayOn } from '@/lib/cashfree';
 import { googlePerson } from '@/lib/google';
-import { dictFor, pageLang, serverT } from '@/lib/i18n/server';
+import { dictFor, pageLang, serverT, titleIn } from '@/lib/i18n/server';
 import { INDUSTRIES } from '@/lib/industries';
 import AuthForm from '../../auth-form';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Continue with Google · TAG CRM' };
+export const generateMetadata = titleIn('Continue with Google');
 
 // Back from Google: signs them in, or asks the one thing that is still missing.
 export default async function GoogleStep() {

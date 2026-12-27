@@ -1,72 +1,75 @@
 // The booking form as an A4 page: company, buyers, unit, price breakdown, payment plan, partner and signatures.
 import { amountInWords, inr } from '@/lib/invoicing';
 import { bookingTotals } from '@/lib/realty-kinds';
+import { localeOf } from '@/lib/i18n/languages';
+import { makeT } from '@/lib/i18n/translate';
 
-const day = iso => (iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+const plain = makeT();
+const day = (iso, lang) => (iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(localeOf(lang, 'en-IN'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 
-export function BookingSheet({ booking: b, billing, logoUrl, schedule, rera }) {
-  const t = bookingTotals(b.price);
+export function BookingSheet({ booking: b, billing, logoUrl, schedule, rera, t = plain, lang = 'en' }) {
+  const item = bookingTotals(b.price);
   const u = b.unit ?? {};
   return (
     <article className="sheet booking-sheet">
-      {b.status === 'cancelled' && <div className="sheet-stamp">Cancelled</div>}
+      {b.status === 'cancelled' && <div className="sheet-stamp">{t('Cancelled')}</div>}
       <header className="sheet-head">
         <div className="sheet-from">
           {logoUrl && <img src={logoUrl} alt="" className="sheet-logo" />}
           <div><strong>{billing.legalName}</strong>{billing.address && <p>{billing.address}</p>}
             <p>{[billing.phone, billing.email].filter(Boolean).join(' · ')}</p>{billing.gstin && <p>GSTIN <b>{billing.gstin}</b></p>}</div>
         </div>
-        <div className="sheet-title"><h1>Booking Form</h1><p><span>No.</span> <b>{b.number}</b></p><p><span>Date</span> {day(b.bookingDate)}</p></div>
+        <div className="sheet-title"><h1>{t('Booking Form')}</h1><p><span>{t('No.')}</span> <b>{b.number}</b></p><p><span>{t('Date')}</span> {day(b.bookingDate, lang)}</p></div>
       </header>
 
-      <h3 className="sheet-h">Unit</h3>
+      <h3 className="sheet-h">{t('Unit')}</h3>
       <table className="sheet-kv"><tbody>
-        <tr><th>Project</th><td>{u.project}{rera ? ` (RERA ${rera})` : ''}</td><th>Unit</th><td><b>{u.name}</b></td></tr>
-        <tr><th>Type</th><td>{u.kind || '–'}</td><th>Floor</th><td>{u.floor === 0 ? 'Ground' : u.floor ?? '–'}</td></tr>
-        <tr><th>Carpet area</th><td>{u.carpet ? `${Number(u.carpet).toLocaleString('en-IN')} sq ft` : '–'}</td><th>Facing</th><td>{u.facing || '–'}</td></tr>
+        <tr><th>{t('Project')}</th><td>{u.project}{rera ? t(' (RERA {rera})', { rera }) : ''}</td><th>{t('Unit')}</th><td><b>{u.name}</b></td></tr>
+        <tr><th>{t('Type')}</th><td>{u.kind || '–'}</td><th>{t('Floor')}</th><td>{u.floor === 0 ? t('Ground') : u.floor ?? '–'}</td></tr>
+        <tr><th>{t('Carpet area')}</th><td>{u.carpet ? t('{carpet} sq ft', { carpet: Number(u.carpet).toLocaleString('en-IN') }) : '–'}</td><th>{t('Facing')}</th><td>{t(u.facing) || '–'}</td></tr>
       </tbody></table>
 
-      <h3 className="sheet-h">{b.buyers.length > 1 ? 'Buyers' : 'Buyer'}</h3>
-      <table className="sheet-items"><thead><tr><th>#</th><th>Name</th><th>Phone / email</th><th>PAN</th><th>Address</th></tr></thead>
+      <h3 className="sheet-h">{b.buyers.length > 1 ? t('Buyers') : t('Buyer')}</h3>
+      <table className="sheet-items"><thead><tr><th>#</th><th>{t('Name')}</th><th>{t('Phone / email')}</th><th>PAN</th><th>{t('Address')}</th></tr></thead>
         <tbody>{b.buyers.map((x, i) => <tr key={i}><td>{i + 1}</td><td><b>{x.name}</b>{x.relation ? <small> ({x.relation})</small> : null}</td><td>{[x.phone, x.email].filter(Boolean).join(' · ')}</td><td>{x.pan}</td><td>{x.address}</td></tr>)}</tbody></table>
 
       <div className="sheet-bottom">
         <div className="sheet-tax">
-          <h3 className="sheet-h">Price</h3>
+          <h3 className="sheet-h">{t('Price')}</h3>
           <table><tbody>
-            {t.parts.map(p => <tr key={p.key}><td>{p.label}</td><td className="r">{inr(p.amount)}</td></tr>)}
-            <tr><td><b>Agreement value</b></td><td className="r"><b>{inr(t.agreement)}</b></td></tr>
-            <tr><td>GST {t.gstPct}%</td><td className="r">{inr(t.gst)}</td></tr>
+            {item.parts.map(p => <tr key={p.key}><td>{t(p.label)}</td><td className="r">{inr(p.amount)}</td></tr>)}
+            <tr><td><b>{t('Agreement value')}</b></td><td className="r"><b>{inr(item.agreement)}</b></td></tr>
+            <tr><td>GST {item.gstPct}%</td><td className="r">{inr(item.gst)}</td></tr>
           </tbody></table>
-          <p className="sheet-words"><small>Total in words</small>{amountInWords(t.total)}</p>
-          {t.government > 0 && <p className="sheet-words"><small>Paid by the buyer to the government (estimate, not included above)</small>{[t.stamp > 0 && `Stamp duty ${inr(t.stamp)}`, t.registration > 0 && `Registration ${inr(t.registration)}`].filter(Boolean).join(' · ')}</p>}
+          <p className="sheet-words"><small>{t('Total in words')}</small>{amountInWords(item.total, lang)}</p>
+          {item.government > 0 && <p className="sheet-words"><small>{t('Paid by the buyer to the government (estimate, not included above)')}</small>{[item.stamp > 0 && t('Stamp duty {amount}', { amount: inr(item.stamp) }), item.registration > 0 && t('Registration {amount}', { amount: inr(item.registration) })].filter(Boolean).join(' · ')}</p>}
         </div>
         <dl className="sheet-totals">
-          <div><dt>Agreement value</dt><dd>{inr(t.agreement)}</dd></div>
-          <div><dt>GST</dt><dd>{inr(t.gst)}</dd></div>
-          <div className="grand"><dt>Total</dt><dd>{inr(t.total)}</dd></div>
-          {schedule?.received > 0 && <><div><dt>Received so far</dt><dd>{inr(schedule.received)}</dd></div><div className="grand"><dt>Balance</dt><dd>{inr(Math.max(0, t.total - schedule.received))}</dd></div></>}
+          <div><dt>{t('Agreement value')}</dt><dd>{inr(item.agreement)}</dd></div>
+          <div><dt>GST</dt><dd>{inr(item.gst)}</dd></div>
+          <div className="grand"><dt>{t('Total')}</dt><dd>{inr(item.total)}</dd></div>
+          {schedule?.received > 0 && <><div><dt>{t('Received so far')}</dt><dd>{inr(schedule.received)}</dd></div><div className="grand"><dt>{t('Balance')}</dt><dd>{inr(Math.max(0, item.total - schedule.received))}</dd></div></>}
         </dl>
       </div>
 
       {schedule?.instalments?.length > 0 && <>
-        <h3 className="sheet-h">Payment plan</h3>
-        <table className="sheet-items"><thead><tr><th>#</th><th>Payment</th><th>Due</th><th className="r">%</th><th className="r">Amount</th><th className="r">Received</th></tr></thead>
-          <tbody>{schedule.instalments.map((i, n) => <tr key={i.id}><td>{n + 1}</td><td>{i.name}</td><td>{day(i.dueDate)}</td><td className="r">{t.total ? Math.round((i.amount / t.total) * 1000) / 10 : 0}%</td><td className="r">{inr(i.amount)}</td><td className="r">{i.paid ? inr(i.paid) : '–'}</td></tr>)}</tbody></table>
+        <h3 className="sheet-h">{t('Payment plan')}</h3>
+        <table className="sheet-items"><thead><tr><th>#</th><th>{t('Payment')}</th><th>{t('Due')}</th><th className="r">%</th><th className="r">{t('Amount')}</th><th className="r">{t('Received')}</th></tr></thead>
+          <tbody>{schedule.instalments.map((i, n) => <tr key={i.id}><td>{n + 1}</td><td>{t.msg(i.name)}</td><td>{day(i.dueDate, lang)}</td><td className="r">{item.total ? Math.round((i.amount / item.total) * 1000) / 10 : 0}%</td><td className="r">{inr(i.amount)}</td><td className="r">{i.paid ? inr(i.paid) : '–'}</td></tr>)}</tbody></table>
       </>}
 
       {(b.partnerName || b.notes) && (
         <div className="sheet-notes">
-          {b.partnerName && <div><small>Channel partner</small><p>{b.partnerName}{b.partnerFirm ? `, ${b.partnerFirm}` : ''}</p></div>}
-          {b.notes && <div><small>Special terms</small><p>{b.notes}</p></div>}
+          {b.partnerName && <div><small>{t('Channel partner')}</small><p>{b.partnerName}{b.partnerFirm ? `, ${b.partnerFirm}` : ''}</p></div>}
+          {b.notes && <div><small>{t('Special terms')}</small><p>{b.notes}</p></div>}
         </div>
       )}
-      {billing.terms && <div className="sheet-notes"><div><small>Terms</small><p>{billing.terms}</p></div></div>}
+      {billing.terms && <div className="sheet-notes"><div><small>{t('Terms')}</small><p>{billing.terms}</p></div></div>}
       <footer className="sheet-foot booking-signs">
-        {b.buyers.map((x, i) => <div key={i} className="sheet-sign"><span>{x.name}</span><span className="line">{i === 0 ? 'Buyer' : 'Co-applicant'}</span></div>)}
-        <div className="sheet-sign"><span>For {billing.legalName}</span><span className="line">Authorised signatory</span></div>
+        {b.buyers.map((x, i) => <div key={i} className="sheet-sign"><span>{x.name}</span><span className="line">{i === 0 ? t('Buyer') : t('Co-applicant')}</span></div>)}
+        <div className="sheet-sign"><span>{t('For {legalName}', { legalName: billing.legalName })}</span><span className="line">{t('Authorised signatory')}</span></div>
       </footer>
-      <p className="sheet-made">Made with TAG CRM</p>
+      <p className="sheet-made">{t('Made with TAG CRM')}</p>
     </article>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/icons';
-import { Modal } from '../components/ui';
+import { Modal, useT } from '../components/ui';
 
 // Calling through the person's own phone: their dialer on a phone, Phone Link on Windows,
 // iPhone on a Mac, or a QR code to dial from the phone. The CRM times the call and asks
@@ -19,7 +19,7 @@ export function useDesktop() {
   return desktop;
 }
 
-export const minutesText = s => (s < 60 ? 'under a minute' : `about ${Math.round(s / 60)} min`);
+export const minutesText = (s, t) => (s < 60 ? t('under a minute') : t('about {n} min', { n: Math.round(s / 60) }));
 export const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // The call in progress is also kept on the device, so if the phone closes TAG CRM during a long call,
@@ -84,18 +84,20 @@ export function useCallWatch(onReturn) {
 }
 
 export function CallBar({ name, seconds, onEnd, onCancel }) {
+  const t = useT();
   return (
     <div className="call-bar rise" role="status">
       <span className="live-dot" aria-hidden="true" />
-      <div className="grow"><strong>Calling {name}</strong><small>{clock(seconds)} · come back here when you hang up</small></div>
-      <button className="btn btn-primary btn-sm" onClick={onEnd}>Call ended</button>
-      <button className="icon-btn dark" onClick={onCancel} aria-label="Didn't call"><Icon name="x" /></button>
+      <div className="grow"><strong>{t('Calling {name}', { name })}</strong><small>{t('{clock} · come back here when you hang up', { clock: clock(seconds) })}</small></div>
+      <button className="btn btn-primary btn-sm" onClick={onEnd}>{t('Call ended')}</button>
+      <button className="icon-btn dark" onClick={onCancel} aria-label={t('Didn\'t call')}><Icon name="x" /></button>
     </div>
   );
 }
 
 // QR code of the number: scan with the phone camera and the dialer opens with it typed in.
 export function DialFromPhone({ lead, onClose, onGuide }) {
+  const t = useT();
   const [src, setSrc] = useState('');
   useEffect(() => {
     let live = true;
@@ -105,16 +107,16 @@ export function DialFromPhone({ lead, onClose, onGuide }) {
   }, [lead.phone]);
 
   return (
-    <Modal title={`Call ${lead.name} from your phone`} onClose={onClose}>
-      <p className="hint" style={{ margin: 0 }}>Point your phone camera at the code and tap the number that appears. Your dialer opens with it typed in.</p>
+    <Modal title={t('Call {name} from your phone', { name: lead.name })} onClose={onClose}>
+      <p className="hint" style={{ margin: 0 }}>{t('Point your phone camera at the code and tap the number that appears. Your dialer opens with it typed in.')}</p>
       <div className="qr-box">
-        {src ? <img src={src} alt={'QR code to call ' + lead.phone} width={220} height={220} /> : <span className="spinner" />}
+        {src ? <img src={src} alt={t('QR code to call {phone}', { phone: lead.phone })} width={220} height={220} /> : <span className="spinner" />}
         <strong>{lead.phone}</strong>
       </div>
-      <p className="hint" style={{ margin: 0 }}>Keep this tab open. When you hang up, come back here and note how it went.</p>
+      <p className="hint" style={{ margin: 0 }}>{t('Keep this tab open. When you hang up, come back here and note how it went.')}</p>
       <div className="row">
-        <button className="btn btn-ghost" onClick={onGuide}><Icon name="info" />Call from this laptop instead</button>
-        <button className="btn btn-primary" onClick={onClose}>Done</button>
+        <button className="btn btn-ghost" onClick={onGuide}><Icon name="info" />{t('Call from this laptop instead')}</button>
+        <button className="btn btn-primary" onClick={onClose}>{t('Done')}</button>
       </div>
     </Modal>
   );
@@ -135,20 +137,21 @@ const STEPS = {
 };
 
 export function PhoneLinkGuide({ onClose }) {
+  const t = useT();
   const [os, setOs] = useState('windows');
   useEffect(() => { if (/Mac/i.test(navigator.platform || navigator.userAgent)) setOs('mac'); }, []);
   return (
-    <Modal title="Call from your laptop" onClose={onClose}>
-      <p className="hint" style={{ margin: 0 }}>Calls still go through your own phone and SIM, so there is nothing extra to pay. Set this up once.</p>
+    <Modal title={t('Call from your laptop')} onClose={onClose}>
+      <p className="hint" style={{ margin: 0 }}>{t('Calls still go through your own phone and SIM, so there is nothing extra to pay. Set this up once.')}</p>
       <div className="segmented" role="tablist" style={{ margin: "14px 0 4px" }}>
         <button role="tab" aria-selected={os === 'windows'} className={os === 'windows' ? 'on' : ''} onClick={() => setOs('windows')}>Windows</button>
         <button role="tab" aria-selected={os === 'mac'} className={os === 'mac' ? 'on' : ''} onClick={() => setOs('mac')}>Mac</button>
       </div>
       <ol className="guide-steps">
-        {STEPS[os].map(([title, body]) => <li key={title}><strong>{title}</strong><span>{body}</span></li>)}
+        {STEPS[os].map(([title, body]) => <li key={title}><strong>{t(title)}</strong><span>{t(body)}</span></li>)}
       </ol>
-      <p className="hint" style={{ margin: 0 }}>No Bluetooth? Use <b>Scan to dial</b> on any lead to call from your phone instead.</p>
-      <div className="row"><button className="btn btn-primary" onClick={onClose}>Got it</button></div>
+      <p className="hint" style={{ margin: 0 }}>{t.rich('No Bluetooth? Use {b} on any lead to call from your phone instead.', { b: <b>{t('Scan to dial')}</b> })}</p>
+      <div className="row"><button className="btn btn-primary" onClick={onClose}>{t('Got it')}</button></div>
     </Modal>
   );
 }

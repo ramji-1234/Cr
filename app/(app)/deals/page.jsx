@@ -1,4 +1,5 @@
+import { titleIn } from '@/lib/i18n/server';
 import Deals from './deals';
 
-export const metadata = { title: 'Deals · TAG CRM' };
+export const generateMetadata = titleIn('Deals');
 export default function Page() { return <Deals />; }

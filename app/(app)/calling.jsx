@@ -18,7 +18,8 @@ import { contactWarning } from '@/lib/security-rules';
 import { setupOf, typeOf } from '@/lib/industries';
 import { CallBar, DialFromPhone, PhoneLinkGuide, clock, forgetPendingCall, minutesText, pendingCall, useCallWatch, useDesktop } from './dialing';
 import { useInstall } from '../components/pwa';
-import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, startOfToday, useSession, useToast } from '../components/ui';
+import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, startOfToday, useSession, useToast, useT } from '../components/ui';
+import { dateLang } from '@/lib/i18n/languages';
 
 const OLD_PILOT_KEY = 'tag.crm.pilot.1';
 const SAMPLE_PHONES = new Set(['+12025550100', '+12025550101', '+12025550102']);
@@ -26,7 +27,7 @@ const DRAFTS_KEY = 'tag.crm.drafts';
 
 const toInput = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const fromInput = value => (value ? new Date(value).toISOString() : null);
-const fullTime = iso => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const fullTime = iso => new Date(iso).toLocaleString(dateLang(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 function at(daysAhead, hour, minute = 0) {
   const d = new Date();
@@ -67,6 +68,7 @@ function whatsappLink(phone) {
 }
 
 export default function Calling({ view }) {
+  const t = useT();
   const STATUSES = useStages();
   const user = useSession();
   const toast = useToast();
@@ -153,36 +155,36 @@ export default function Calling({ view }) {
     window.dispatchEvent(new Event('tag:saved'));
     if (advance && nextId) setSelectedId(nextId);
     else if (!fresh.some(l => l.id === lead.id)) setSelectedId(nextId ?? fresh[0]?.id ?? null);
-    toast(advance && !nextId ? 'Saved. That was the last lead in this list.' : 'Call saved');
+    toast(advance && !nextId ? t('Saved. That was the last lead in this list.') : t('Call saved'));
   }
 
-  const heading = view === 'due' ? 'Follow-ups due' : 'Call queue';
+  const heading = view === 'due' ? t('Follow-ups due') : t('Call queue');
   // Date and greeting depend on the browser's clock and language, so they are set after the page loads.
   const [today, setToday] = useState('');
-  const [hello, setHello] = useState('Hello');
+  const [hello, setHello] = useState(t('Hello'));
   useEffect(() => {
-    setToday(new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
-    setHello('Good ' + greeting());
-  }, []);
+    setToday(new Date().toLocaleDateString(dateLang(), { weekday: 'long', day: 'numeric', month: 'long' }));
+    setHello(t(greeting()));
+  }, [t]);
 
   return (
     <>
       <div className="page-head">
         <div>
           <div className="eyebrow">{today || '\u00a0'}</div>
-          <h1>{view === 'due' ? 'Follow-ups due' : `${hello}, ${user.name.split(' ')[0]}`}</h1>
-          <p>{view === 'due' ? 'People you promised to call back. Start at the top.' : 'Your leads in order. Call, note, next.'}</p>
+          <h1>{view === 'due' ? t('Follow-ups due') : `${hello}, ${user.name.split(' ')[0]}`}</h1>
+          <p>{view === 'due' ? t('People you promised to call back. Start at the top.') : t('Your leads in order. Call, note, next.')}</p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {admin && user.access.features.team && (
-            <div className="segmented" role="tablist" aria-label="Whose leads">
-              <button className={effectiveScope === 'all' ? 'on' : ''} onClick={() => changeScope('all')}>Everyone</button>
-              <button className={effectiveScope === 'mine' ? 'on' : ''} onClick={() => changeScope('mine')}>Mine</button>
+            <div className="segmented" role="tablist" aria-label={t('Whose leads')}>
+              <button className={effectiveScope === 'all' ? 'on' : ''} onClick={() => changeScope('all')}>{t('Everyone')}</button>
+              <button className={effectiveScope === 'mine' ? 'on' : ''} onClick={() => changeScope('mine')}>{t('Mine')}</button>
             </div>
           )}
           <div className="segmented">
-            <Link href="/" className={view === 'queue' ? 'on' : ''}><Icon name="list" size={15} />Queue</Link>
-            <Link href="/?view=due" className={view === 'due' ? 'on' : ''}><Icon name="clock" size={15} />Due{dueCount > 0 && <span className="count">{dueCount}</span>}</Link>
+            <Link href="/" className={view === 'queue' ? 'on' : ''}><Icon name="list" size={15} />{t('Queue')}</Link>
+            <Link href="/?view=due" className={view === 'due' ? 'on' : ''}><Icon name="clock" size={15} />{t('Due~now')}{dueCount > 0 && <span className="count">{dueCount}</span>}</Link>
           </div>
         </div>
       </div>
@@ -191,22 +193,22 @@ export default function Calling({ view }) {
       <InstallTip />
 
       <div className="stats">
-        <Stat icon="phone" tone="brand" value={stats ? (stats.callTarget ? `${stats.callsToday} / ${stats.callTarget}` : stats.callsToday) : null} label={stats?.callTarget ? `Calls today · target ${stats.callTarget}` : 'Calls today'} />
-        <Stat icon="target" tone="blue" value={stats ? (stats.callsToday ? Math.round((stats.connectedToday / stats.callsToday) * 100) + '%' : '–') : null} label="Connected today" />
-        <Stat icon="clock" tone="amber" value={stats?.due} label="Follow-ups due" />
-        <Stat icon="flame" tone="violet" value={stats?.hot} label={`Interested & ${setupOf(user).terms.meetings}`} />
+        <Stat icon="phone" tone="brand" value={stats ? (stats.callTarget ? `${stats.callsToday} / ${stats.callTarget}` : stats.callsToday) : null} label={stats?.callTarget ? t('Calls today · target {callTarget}', { callTarget: stats.callTarget }) : t('Calls today')} />
+        <Stat icon="target" tone="blue" value={stats ? (stats.callsToday ? Math.round((stats.connectedToday / stats.callsToday) * 100) + '%' : '–') : null} label={t('Connected today')} />
+        <Stat icon="clock" tone="amber" value={stats?.due} label={t('Follow-ups due')} />
+        <Stat icon="flame" tone="violet" value={stats?.hot} label={t('Interested & {meetings}', { meetings: t(setupOf(user).terms.meetings) })} />
       </div>
 
-      {error && <div className="notice danger" style={{ marginBottom: 18 }}><Icon name="alert" /><div className="grow">{error}</div></div>}
+      {error && <div className="notice danger" style={{ marginBottom: 18 }}><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>}
 
       {leads === null ? (
         <div className="card card-pad" style={{ display: 'grid', placeItems: 'center', minHeight: 300 }}><span className="spinner" style={{ color: 'var(--brand)' }} /></div>
       ) : leads.length === 0 ? (
         <div className="card">
           {view === 'due'
-            ? <Empty icon="check" title="You're all caught up">No callbacks are due right now. Scheduled follow-ups show up here when it's time.</Empty>
-            : <Empty icon="upload" title="Add your first leads" action={<Link href="/import" className="btn btn-primary btn-lg"><Icon name="upload" />Import leads</Link>}>
-                Upload an Excel sheet, a PDF, a photo of a register, or paste numbers. Your call queue is ready in seconds.
+            ? <Empty icon="check" title={t('You\'re all caught up')}>{t('No callbacks are due right now. Scheduled follow-ups show up here when it\'s time.')}</Empty>
+            : <Empty icon="upload" title={t('Add your first leads')} action={<Link href="/import" className="btn btn-primary btn-lg"><Icon name="upload" />{t('Import leads')}</Link>}>
+                {t('Upload an Excel sheet, a PDF, a photo of a register, or paste numbers. Your call queue is ready in seconds.')}
               </Empty>}
         </div>
       ) : (
@@ -215,22 +217,22 @@ export default function Calling({ view }) {
             <div className="list-tools">
               <div className="search">
                 <Icon name="search" />
-                <input className="input" placeholder="Search name or number" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search leads" />
+                <input className="input" placeholder={t('Search name or number')} value={search} onChange={e => setSearch(e.target.value)} aria-label={t('Search leads')} />
               </div>
               {view !== 'due' && (
                 <div className="order-row">
-                  <span className="hint">Order</span>
+                  <span className="hint">{t('Order')}</span>
                   <div className="segmented small">
-                    <button className={order === 'ai' ? 'on' : ''} onClick={() => changeOrder('ai')}><Icon name="spark" size={13} />AI priority</button>
-                    <button className={order === 'list' ? 'on' : ''} onClick={() => changeOrder('list')}>As imported</button>
+                    <button className={order === 'ai' ? 'on' : ''} onClick={() => changeOrder('ai')}><Icon name="spark" size={13} />{t('AI priority')}</button>
+                    <button className={order === 'list' ? 'on' : ''} onClick={() => changeOrder('list')}>{t('As imported')}</button>
                   </div>
                 </div>
               )}
               <div className="filters">
-                <button className={'chip' + (filter === 'all' ? ' on' : '')} onClick={() => setFilter('all')}>All {leads.length}</button>
+                <button className={'chip' + (filter === 'all' ? ' on' : '')} onClick={() => setFilter('all')}>{t('All {n}', { n: leads.length })}</button>
                 {STATUSES.filter(s => counts[s.id]).map(s => (
                   <button key={s.id} className={'chip' + (filter === s.id ? ' on' : '')} onClick={() => setFilter(s.id)}>
-                    <span className="dot" style={{ color: s.color }} />{s.id} {counts[s.id]}
+                    <span className="dot" style={{ color: s.color }} />{t(s.id)} {counts[s.id]}
                   </button>
                 ))}
               </div>
@@ -239,24 +241,24 @@ export default function Calling({ view }) {
               {visible.map(l => (
                 <button key={l.id} className={'lead-row' + (l.id === selectedId ? ' on' : '')} onClick={() => setSelectedId(l.id)}>
                   <Avatar name={l.name} />
-                  <span className="txt"><strong>{l.name}</strong><small>{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag first" title={l.dnd ? 'On DND' : 'Asked not to be contacted'}>{l.dnd ? 'DND' : 'STOP'}</span>}{l.phone}{admin && effectiveScope === 'all' ? ' · ' + (l.assignedName || 'Unassigned') : ''}</small>
+                  <span className="txt"><strong>{l.name}</strong><small>{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag first" title={l.dnd ? t('On DND') : t('Asked not to be contacted')}>{l.dnd ? 'DND' : 'STOP'}</span>}{l.phone}{admin && effectiveScope === 'all' ? ' · ' + (l.assignedName || t('Unassigned')) : ''}</small>
                     {l.tags?.length > 0 && <span className="row-tags">{l.tags.slice(0, 2).map(t => <TagChip key={t} tag={t} />)}{l.tags.length > 2 && <em>+{l.tags.length - 2}</em>}</span>}</span>
                   <span className="right">
-                    <span className="right-top">{l.ai && <Score value={l.ai.score} title={l.ai.reason} />}<StatusPill status={l.status} /></span>
+                    <span className="right-top">{l.ai && <Score value={l.ai.score} title={t.msg(l.ai.reason)} />}<StatusPill status={l.status} /></span>
                     {l.chance != null && <ChancePill value={l.chance} />}
                     {l.nextCallAt && <span className="when">{relativeTime(l.nextCallAt)}</span>}
                   </span>
                 </button>
               ))}
-              {!visible.length && <p className="hint" style={{ padding: 16 }}>No leads match this search.</p>}
+              {!visible.length && <p className="hint" style={{ padding: 16 }}>{t('No leads match this search.')}</p>}
             </div>
-            <div className="list-foot">{visible.length} of {leads.length} {heading.toLowerCase()}</div>
+            <div className="list-foot">{t('{n} of {n2} {heading}', { n: visible.length, n2: leads.length, heading: heading.toLowerCase() })}</div>
           </section>
 
           {selected
             ? <LeadPanel key={selected.id} lead={selected} team={team} canWork={canWork} onSaved={afterSave} knownTags={knownTags} resume={resume?.leadId === selected.id ? resume : null} onResumed={() => setResume(null)}
                 onReassigned={lead => setLeads(ls => ls.map(x => (x.id === lead.id ? { ...x, ...lead } : x)))} />
-            : <div className="card"><Empty icon="search" title="Pick a lead">Choose someone from the list to start calling.</Empty></div>}
+            : <div className="card"><Empty icon="search" title={t('Pick a lead')}>{t('Choose someone from the list to start calling.')}</Empty></div>}
         </div>
       )}
     </>
@@ -264,26 +266,28 @@ export default function Calling({ view }) {
 }
 
 function RetryBox({ on, when, retry, onPlan, onDrop, disabled }) {
+  const t = useT();
   if (!on) return (
-    <div className="retry-box off"><Icon name="clock" size={16} /><span className="grow">Call not picked up?</span>
-      <button type="button" className="link-btn" disabled={disabled} onClick={onPlan}>Remind me to try again</button></div>
+    <div className="retry-box off"><Icon name="clock" size={16} /><span className="grow">{t('Call not picked up?')}</span>
+      <button type="button" className="link-btn" disabled={disabled} onClick={onPlan}>{t('Remind me to try again')}</button></div>
   );
   return (
     <div className="retry-box" role="status"><Icon name="clock" size={16} />
-      <span className="grow"><strong>Call not picked up. We’ll remind you:</strong>
-        <span>1. {fullTime(fromInput(when))}</span>{retry && <span>2. {fullTime(retry)}, if you haven’t called by then</span>}</span>
-      <button type="button" className="link-btn" disabled={disabled} onClick={onDrop}>Don’t remind</button></div>
+      <span className="grow"><strong>{t('Call not picked up. We’ll remind you:')}</strong>
+        <span>1. {fullTime(fromInput(when))}</span>{retry && <span>{t('2. {time}, if you haven’t called by then', { time: fullTime(retry) })}</span>}</span>
+      <button type="button" className="link-btn" disabled={disabled} onClick={onDrop}>{t('Don’t remind')}</button></div>
   );
 }
 
 function greeting() {
   const h = new Date().getHours();
-  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
 export function Score({ value, title, big = false }) {
+  const t = useT();
   const tone = value >= 75 ? 'hot' : value >= 50 ? 'warm' : value >= 25 ? 'cool' : 'cold';
-  return <span className={'score-badge ' + tone + (big ? ' big' : '')} title={title ? `AI score ${value}: ${title}` : `AI score ${value}`}>{value}</span>;
+  return <span className={'score-badge ' + tone + (big ? ' big' : '')} title={title ? t('AI score {value}: {title}', { value, title }) : t('AI score {value}', { value })}>{value}</span>;
 }
 
 function Stat({ icon, tone, value, label }) {
@@ -296,6 +300,7 @@ function Stat({ icon, tone, value, label }) {
 }
 
 function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resume, onResumed }) {
+  const t = useT();
   const STATUSES = useStages();
   const user = useSession();
   const toast = useToast();
@@ -405,8 +410,8 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
       setBusy(false);
       loadHistory();
     } catch (e) {
-      if (e.data?.clash) setClash(e);
-      toast(e.message, true);
+      if (e.data?.clash) { setClash(e); toast(t('This time is already taken. Choose another time.'), true); }
+      else toast(e.message, true);
       setBusy(false);
     }
   }, [busy, canWork, lead, status, notes, when, chance, retry, duration, onSaved, toast, loadHistory]);
@@ -421,7 +426,7 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
     try {
       const { lead: updated } = await api(`/api/leads/${lead.id}`, { method: 'PATCH', body: { assignTo: value || null } });
       onReassigned(updated);
-      toast('Assigned to ' + (updated.assignedName || 'nobody'));
+      toast(t('Assigned to {assignedName}', { assignedName: updated.assignedName || t('nobody') }));
     } catch (e) { toast(e.message, true); }
   }
 
@@ -436,7 +441,7 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
   const firstName = lead.name.split(' ')[0];
 
   return (
-    <section className="card rise" aria-label={'Lead ' + lead.name}>
+    <section className="card rise" aria-label={t('Lead {name}', { name: lead.name })}>
       <div className="lead-hero">
         <Avatar name={lead.name} size="lg" />
         <div className="grow">
@@ -444,66 +449,66 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
           <div className="phone">{lead.phone}</div>
           <div className="meta">
             <StatusPill status={lead.status} />
-            {lead.chance != null && <><ChancePill value={lead.chance} /><span>chance</span></>}
+            {lead.chance != null && <><ChancePill value={lead.chance} /><span>{t('chance')}</span></>}
             {lead.email && <span>{lead.email}</span>}
-            {lead.nextCallAt && <span>· Callback {fullTime(lead.nextCallAt)}{lead.retryAt ? `, then ${fullTime(lead.retryAt)}` : ''}</span>}
+            {lead.nextCallAt && <span>· {t('Callback {time}', { time: fullTime(lead.nextCallAt) })}{lead.retryAt ? `, ${t('then {time}', { time: fullTime(lead.retryAt) })}` : ''}</span>}
             {lead.assignedName && <span>· {lead.assignedName}</span>}
           </div>
         </div>
         {lead.ai && (
-          <div className="ai-score" title="Ask TAG's AI priority score">
+          <div className="ai-score" title={t('Ask TAG\'s AI priority score')}>
             <Score value={lead.ai.score} big />
-            <small>{lead.ai.reason}</small>
+            <small>{t.msg(lead.ai.reason)}</small>
           </div>
         )}
       </div>
 
       <ContactBanner lead={lead} />
-      {check && <ContactCheck lead={lead} what={check === 'whatsapp' ? 'WhatsApp' : 'Call'} onGo={checkedGo} onClose={() => setCheck(null)} />}
+      {check && <ContactCheck lead={lead} what={check === 'whatsapp' ? 'WhatsApp' : t('Call')} onGo={checkedGo} onClose={() => setCheck(null)} />}
 
       <div className="call-row">
         <a className="btn btn-call btn-lg" href={'tel:' + (realPhone ?? '')} onClick={callNow}>
-          <Icon name="phone" />Call {firstName}
+          <Icon name="phone" />{t('Call {firstName}', { firstName })}
         </a>
-        {messaging?.status?.telephony && <button className="btn btn-lg" disabled={!canWork || cloudBusy} onClick={() => cloudCall()} title="Rings your phone, then connects the lead. Recorded."><Icon name="phone" />{cloudBusy ? 'Calling…' : `Call via ${messaging.status.telephony === 'twilio' ? 'Twilio' : 'Exotel'}`}</button>}
+        {messaging?.status?.telephony && <button className="btn btn-lg" disabled={!canWork || cloudBusy} onClick={() => cloudCall()} title={t('Rings your phone, then connects the lead. Recorded.')}><Icon name="phone" />{cloudBusy ? t('Calling…') : t(messaging.status.telephony === 'twilio' ? 'Call via Twilio' : 'Call via Exotel')}</button>}
         <a className="btn btn-wa btn-lg" href={realPhone ? whatsappLink(realPhone) : '#'} target="_blank" rel="noopener noreferrer" onClick={whatsappNow}><Icon name="whatsapp" />WhatsApp</a>
-        <button className="btn btn-lg" disabled={!canWork} onClick={() => setSending(true)}><Icon name={setupOf(user).terms.places ? "building" : "file"} />{setupOf(user).terms.places ? 'Send brochure' : `Send ${setupOf(user).terms.item}`}</button>
-        {desktop && <button className="btn btn-lg" onClick={() => getPhone().then(() => { setQr(true); watch.start(callMeta); }).catch(err => toast(err.message, true))}><Icon name="qr" />Scan to dial</button>}
-        <button className="btn btn-lg" onClick={() => getPhone().then(p => navigator.clipboard?.writeText(p).then(() => toast('Number copied'), () => toast('This browser didn’t allow copying. Use Call or WhatsApp instead.', true))).catch(err => toast(err.message, true))}><Icon name="copy" />Copy</button>
+        <button className="btn btn-lg" disabled={!canWork} onClick={() => setSending(true)}><Icon name={setupOf(user).terms.places ? "building" : "file"} />{setupOf(user).terms.places ? t('Send brochure') : t('Send {item}', { item: t(setupOf(user).terms.item) })}</button>
+        {desktop && <button className="btn btn-lg" onClick={() => getPhone().then(() => { setQr(true); watch.start(callMeta); }).catch(err => toast(err.message, true))}><Icon name="qr" />{t('Scan to dial')}</button>}
+        <button className="btn btn-lg" onClick={() => getPhone().then(p => navigator.clipboard?.writeText(p).then(() => toast(t('Number copied')), () => toast(t('This browser didn’t allow copying. Use Call or WhatsApp instead.'), true))).catch(err => toast(err.message, true))}><Icon name="copy" />{t('Copy')}</button>
       </div>
-      {desktop && !watch.call && <p className="laptop-tip"><Icon name="info" size={14} />On a laptop? Call goes through your phone with Phone Link. <button className="link-btn" onClick={() => setGuide(true)}>Set it up once</button></p>}
+      {desktop && !watch.call && <p className="laptop-tip"><Icon name="info" size={14} />{t('On a laptop? Call goes through your phone with Phone Link.')} <button className="link-btn" onClick={() => setGuide(true)}>{t('Set it up once')}</button></p>}
       {watch.call && <CallBar name={firstName} seconds={watch.seconds} onEnd={() => { setQr(false); watch.end(); }} onCancel={watch.cancel} />}
-      {duration != null && !afterCall && <p className="laptop-tip"><Icon name="clock" size={14} />Call time {minutesText(duration)} will be saved with this call.</p>}
+      {duration != null && !afterCall && <p className="laptop-tip"><Icon name="clock" size={14} />{t('Call time {minutesText} will be saved with this call.', { minutesText: minutesText(duration, t) })}</p>}
       {qr && <DialFromPhone lead={{ ...lead, phone: realPhone ?? lead.phone }} onClose={() => setQr(false)} onGuide={() => { setQr(false); watch.cancel(); setGuide(true); }} />}
       {guide && <PhoneLinkGuide onClose={() => setGuide(false)} />}
       {sending && <ShareDialog lead={lead} onClose={() => setSending(false)} onSent={loadSent} />}
       {afterCall != null && (
-        <Modal title={`How did it go with ${firstName}?`} onClose={() => setAfterCall(null)}>
-          <p className="hint" style={{ margin: '0 0 12px' }}><Icon name="clock" size={13} /> {resumedMinutes ? `You called ${firstName} ${resumedMinutes} min ago, then TAG CRM was closed.` : <>Call time {clock(afterCall)} ({minutesText(afterCall)})</>}</p>
-          <div className="outcomes compact" role="radiogroup" aria-label="Call outcome">
+        <Modal title={t('How did it go with {firstName}?', { firstName })} onClose={() => setAfterCall(null)}>
+          <p className="hint" style={{ margin: '0 0 12px' }}><Icon name="clock" size={13} /> {resumedMinutes ? t('You called {firstName} {resumedMinutes} min ago, then TAG CRM was closed.', { firstName, resumedMinutes }) : <>{t('Call time {clock} ({minutesText})', { clock: clock(afterCall), minutesText: minutesText(afterCall, t) })}</>}</p>
+          <div className="outcomes compact" role="radiogroup" aria-label={t('Call outcome')}>
             {STATUSES.map(s => (
               <button key={s.id} role="radio" aria-checked={status === s.id} className={'outcome' + (status === s.id ? ' on' : '')}
                 style={{ '--c': s.color }} onClick={() => pickStatus(s.id)}>
-                <span className="dot" style={{ background: s.color }} />{s.id}
+                <span className="dot" style={{ background: s.color }} />{t(s.id)}
               </button>
             ))}
           </div>
           {missed && <RetryBox on={planOn} when={when} retry={retry} onPlan={planRetry} onDrop={dropRetry} disabled={!canWork} />}
           <ChanceSlider value={chance} onChange={setChance} disabled={!canWork} />
-          <textarea className="textarea" rows={3} value={notes} onChange={e => setNotes(e.target.value)} aria-label="Conversation notes"
-            placeholder="What did they say? Budget, location, next step…" style={{ marginTop: 12 }} autoFocus />
+          <textarea className="textarea" rows={3} value={notes} onChange={e => setNotes(e.target.value)} aria-label={t('Conversation notes')}
+            placeholder={t('What did they say? Budget, location, next step…')} style={{ marginTop: 12 }} autoFocus />
           <div className="presets" style={{ marginTop: 10 }}>
-            <span className="hint">Call back:</span>
+            <span className="hint">{t('Call back:')}</span>
             {PRESETS.map(p => {
               const v = toInput(p.make().toISOString());
-              return <button key={p.label} className={'chip' + (when === v ? ' on' : '')} onClick={() => pickWhen(v)}>{p.label}</button>;
+              return <button key={p.label} className={'chip' + (when === v ? ' on' : '')} onClick={() => pickWhen(v)}>{t(p.label)}</button>;
             })}
           </div>
-          {when && !planOn && <p className="hint" style={{ margin: '6px 0 0' }}>Callback set for {fullTime(fromInput(when))}. <button className="link-btn" onClick={() => pickWhen('')}>Clear</button></p>}
+          {when && !planOn && <p className="hint" style={{ margin: '6px 0 0' }}>{t('Callback set for {time}.', { time: fullTime(fromInput(when)) })} <button className="link-btn" onClick={() => pickWhen('')}>{t('Clear')}</button></p>}
           <ClashNotice error={clash} onUse={iso => pickWhen(toInput(iso))} />
           <div className="row">
-            <button className="btn" onClick={() => { setAfterCall(null); setTimeout(() => notesRef.current?.focus(), 100); }}>More details</button>
-            <button className="btn btn-primary" disabled={busy} onClick={() => save(true)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}Save &amp; next lead</button>
+            <button className="btn" onClick={() => { setAfterCall(null); setTimeout(() => notesRef.current?.focus(), 100); }}>{t('More details')}</button>
+            <button className="btn btn-primary" disabled={busy} onClick={() => save(true)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}{t('Save & next lead')}</button>
           </div>
         </Modal>
       )}
@@ -520,12 +525,12 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
       <LeadPrivacy lead={lead} canWork={canWork} onChange={onReassigned} />
 
       <div className="section">
-        <div className="section-title">How did the call go?</div>
-        <div className="outcomes" role="radiogroup" aria-label="Call outcome">
+        <div className="section-title">{t('How did the call go?')}</div>
+        <div className="outcomes" role="radiogroup" aria-label={t('Call outcome')}>
           {STATUSES.map(s => (
             <button key={s.id} role="radio" aria-checked={status === s.id} className={'outcome' + (status === s.id ? ' on' : '')}
               style={{ '--c': s.color }} onClick={() => pickStatus(s.id)}>
-              <span className="dot" style={{ background: s.color }} />{s.id}
+              <span className="dot" style={{ background: s.color }} />{t(s.id)}
             </button>
           ))}
         </div>
@@ -534,27 +539,27 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
       </div>
 
       <div className="section">
-        <label className="section-title" htmlFor="notes">Conversation notes</label>
+        <label className="section-title" htmlFor="notes">{t('Conversation notes')}</label>
         <textarea id="notes" ref={notesRef} className="textarea" rows={4} value={notes} onChange={e => setNotes(e.target.value)}
-          placeholder={setupOf(user).terms.places ? 'Budget, location, BHK, who decides, what they asked for, next step…' : 'What they need, budget, who decides, what they asked for, next step…'} />
+          placeholder={setupOf(user).terms.places ? t('Budget, location, BHK, who decides, what they asked for, next step…') : t('What they need, budget, who decides, what they asked for, next step…')} />
       </div>
 
       <div className="section">
-        <div className="section-title"><Icon name="calendar" size={14} />Next callback</div>
+        <div className="section-title"><Icon name="calendar" size={14} />{t('Next callback')}</div>
         <div className="presets">
-          {PRESETS.map(p => <button key={p.label} className="chip" onClick={() => pickWhen(toInput(p.make().toISOString()))}>{p.label}</button>)}
+          {PRESETS.map(p => <button key={p.label} className="chip" onClick={() => pickWhen(toInput(p.make().toISOString()))}>{t(p.label)}</button>)}
         </div>
         <div className="when-row">
-          <input type="datetime-local" className="input" value={when} onChange={e => pickWhen(e.target.value)} aria-label="Next callback date and time" />
-          {when && <button className="btn btn-ghost btn-sm" onClick={() => pickWhen('')}>Clear</button>}
+          <input type="datetime-local" className="input" value={when} onChange={e => pickWhen(e.target.value)} aria-label={t('Next callback date and time')} />
+          {when && <button className="btn btn-ghost btn-sm" onClick={() => pickWhen('')}>{t('Clear')}</button>}
         </div>
         <ClashNotice error={clash} onUse={iso => pickWhen(toInput(iso))} />
         {admin && team.length > 0 && (
           <div style={{ marginTop: 16, maxWidth: 260 }}>
-            <label className="label" htmlFor="owner">Assigned to</label>
+            <label className="label" htmlFor="owner">{t('Assigned to')}</label>
             <select id="owner" className="select" value={lead.assignedTo ?? ''} onChange={e => reassign(e.target.value)}>
               {team.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-              <option value="">Unassigned</option>
+              <option value="">{t('Unassigned')}</option>
             </select>
           </div>
         )}
@@ -562,23 +567,23 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
 
       <div className="save-bar">
         <button className="btn btn-primary btn-lg" disabled={busy || !canWork} onClick={() => save(true)}>
-          {busy ? <span className="spinner" /> : <Icon name="arrow" />}Save &amp; next lead
+          {busy ? <span className="spinner" /> : <Icon name="arrow" />}{t('Save & next lead')}
         </button>
-        <button className="btn btn-lg" disabled={busy || !canWork} onClick={() => save(false)}>Save</button>
+        <button className="btn btn-lg" disabled={busy || !canWork} onClick={() => save(false)}>{t('Save')}</button>
         <span className="grow" />
-        <span className="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> saves &amp; moves on</span>
+        <span className="hint"><kbd>Ctrl</kbd> {t.rich('+ {b} saves & moves on', { b: <kbd>Enter</kbd> })}</span>
       </div>
 
       <LeadMessages lead={lead} canWork={canWork} />
 
       {sent?.length > 0 && (
         <div className="section">
-          <div className="section-title"><Icon name={setupOf(user).terms.places ? 'building' : 'file'} size={14} />{setupOf(user).terms.places ? 'Brochures' : setupOf(user).terms.Items} sent ({sent.length})</div>
+          <div className="section-title"><Icon name={setupOf(user).terms.places ? 'building' : 'file'} size={14} />{setupOf(user).terms.places ? t('Brochures') : t(setupOf(user).terms.Items)} {t('sent')} ({sent.length})</div>
           <ul className="sent-list">
             {sent.map(x => (
               <li key={x.id}>
-                <span className="grow"><strong>{x.propertyName}{x.recommended && <span className="rec-tag"><Icon name="star" size={12} />Recommended</span>}</strong><small>Sent {fullTime(x.sentAt)}{x.by ? ' by ' + x.by : ''}</small></span>
-                <span className={'opened' + (x.opens ? ' yes' : '')}>{x.opens ? <><Icon name="eye" size={13} />Opened {x.opens}×{x.lastOpenedAt ? ', last ' + relativeTime(x.lastOpenedAt) : ''}</> : x.listOpens ? 'List opened, not this one yet' : 'Not opened yet'}</span>
+                <span className="grow"><strong>{x.propertyName}{x.recommended && <span className="rec-tag"><Icon name="star" size={12} />{t('Recommended')}</span>}</strong><small>{t('Sent {time}', { time: fullTime(x.sentAt) })}{x.by ? ` ${t('by {by}', { by: x.by })}` : ''}</small></span>
+                <span className={'opened' + (x.opens ? ' yes' : '')}>{x.opens ? <><Icon name="eye" size={13} />{t('Opened {opens}×', { opens: x.opens })}{x.lastOpenedAt ? `, ${t('last {time}', { time: relativeTime(x.lastOpenedAt) })}` : ''}</> : x.listOpens ? t('List opened, not this one yet') : t('Not opened yet')}</span>
               </li>
             ))}
           </ul>
@@ -586,17 +591,17 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
       )}
 
       <div className="section">
-        <div className="section-title"><Icon name="clock" size={14} />Call history {history ? `(${history.length})` : ''}</div>
+        <div className="section-title"><Icon name="clock" size={14} />{t('Call history')} {history ? `(${history.length})` : ''}</div>
         {history === null ? <span className="spinner" style={{ color: 'var(--muted)' }} /> : history.length === 0 ? (
-          <p className="hint">No calls logged yet. Your notes will show up here.</p>
+          <p className="hint">{t('No calls logged yet. Your notes will show up here.')}</p>
         ) : (
           <ul className="timeline">
             {history.map(h => (
               <li key={h.id}>
                 <div className="top"><StatusPill status={h.status} /><ChancePill value={h.chance} /><span>{fullTime(h.createdAt)}</span>{h.by && <span>· {h.by}</span>}</div>
-                {h.durationSec ? <p className="hint">Call time {minutesText(h.durationSec)}</p> : null}
-                {h.notes && <p>{h.notes}</p>}
-                {h.nextCallAt && <p className="hint">Callback set for {fullTime(h.nextCallAt)}</p>}
+                {h.durationSec ? <p className="hint">{t('Call time {minutesText}', { minutesText: minutesText(h.durationSec, t) })}</p> : null}
+                {h.notes && <p>{noteText(t, h.notes)}</p>}
+                {h.nextCallAt && <p className="hint">{t('Callback set for {time}', { time: fullTime(h.nextCallAt) })}</p>}
               </li>
             ))}
           </ul>
@@ -607,7 +612,18 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
 }
 
 // Ask TAG's co-pilot for one lead: brief before the call, tidy notes after it, write the WhatsApp follow-up.
+// Notes TAG CRM writes itself when a unit is held or a visit is done. What a person typed stays as it is.
+function noteText(t, text) {
+  const held = /^Held (.+) for (1 day|(\d+) days)\.$/.exec(text);
+  if (held) return held[3] ? t('Held {unit} for {n} days.', { unit: held[1], n: held[3] }) : t('Held {unit} for 1 day.', { unit: held[1] });
+  const visit = /^Site visit done(?: at ([^:.]+))?(?:: ([^.]+))?\.( .*)?$/s.exec(text);
+  if (!visit) return text;
+  const said = visit[2] ? ': ' + t(visit[2]) : '';
+  return (visit[1] ? t('Site visit done at {project}', { project: visit[1] }) : t('Site visit done')) + said + t('.') + (visit[3] ?? '');
+}
+
 function Copilot({ lead, canWork, notes, onTidy, getPhone }) {
+  const t = useT();
   const toast = useToast();
   const [busy, setBusy] = useState('');
   const [brief, setBrief] = useState(null);
@@ -621,7 +637,7 @@ function Copilot({ lead, canWork, notes, onTidy, getPhone }) {
       const data = await api('/api/ai/lead', { method: 'POST', body: { leadId: lead.id, action, notes, timeZone, tzOffset: new Date().getTimezoneOffset() } });
       if (action === 'brief') setBrief(data);
       if (action === 'message') setMessage(data.message);
-      if (action === 'tidy') { onTidy(data); toast('Ask TAG tidied your notes and set the outcome'); }
+      if (action === 'tidy') { onTidy(data); toast(t('Ask TAG tidied your notes and set the outcome')); }
     } catch (e) { toast(e.message, true); }
     setBusy('');
   }
@@ -637,27 +653,27 @@ function Copilot({ lead, canWork, notes, onTidy, getPhone }) {
     <div className="copilot">
       <div className="copilot-head">
         <span className="ai-orb" aria-hidden="true" />
-        <strong>AI co-pilot</strong>
-        <span className="hint">Ask TAG reads this lead and its history</span>
+        <strong>{t('AI co-pilot')}</strong>
+        <span className="hint">{t('Ask TAG reads this lead and its history')}</span>
       </div>
       <div className="copilot-actions">
-        <button className="ai-btn" disabled={!canWork || !!busy} onClick={() => run('brief')}>{busy === 'brief' ? <span className="spinner" /> : <Icon name="spark" />}Brief me</button>
-        <button className="ai-btn" disabled={!canWork || !!busy || !notes.trim()} onClick={() => run('tidy')} title={notes.trim() ? '' : 'Write rough notes first'}>{busy === 'tidy' ? <span className="spinner" /> : <Icon name="bolt" />}Tidy my notes</button>
-        <button className="ai-btn" disabled={!canWork || !!busy} onClick={() => run('message')}>{busy === 'message' ? <span className="spinner" /> : <Icon name="whatsapp" />}Write WhatsApp</button>
+        <button className="ai-btn" disabled={!canWork || !!busy} onClick={() => run('brief')}>{busy === 'brief' ? <span className="spinner" /> : <Icon name="spark" />}{t('Brief me')}</button>
+        <button className="ai-btn" disabled={!canWork || !!busy || !notes.trim()} onClick={() => run('tidy')} title={notes.trim() ? '' : t('Write rough notes first')}>{busy === 'tidy' ? <span className="spinner" /> : <Icon name="bolt" />}{t('Tidy my notes')}</button>
+        <button className="ai-btn" disabled={!canWork || !!busy} onClick={() => run('message')}>{busy === 'message' ? <span className="spinner" /> : <Icon name="whatsapp" />}{t('Write WhatsApp')}</button>
       </div>
       {brief && (
         <div className="copilot-out rise">
-          <p>{brief.summary}</p>
-          <div className="say"><small>Open with</small>“{brief.opener}”</div>
+          <p>{t.msg(brief.summary)}</p>
+          <div className="say"><small>{t('Open with')}</small>“{brief.opener}”</div>
           {brief.tips?.length > 0 && <ul>{brief.tips.map(t => <li key={t}>{t}</li>)}</ul>}
         </div>
       )}
       {message && (
         <div className="copilot-out rise">
-          <textarea className="textarea" rows={3} value={message} onChange={e => setMessage(e.target.value)} aria-label="WhatsApp message" />
+          <textarea className="textarea" rows={3} value={message} onChange={e => setMessage(e.target.value)} aria-label={t('WhatsApp message')} />
           <div className="row">
-            <a className="btn btn-wa btn-sm" href={waText} target="_blank" rel="noopener noreferrer" onClick={sendMasked}><Icon name="whatsapp" />Send on WhatsApp</a>
-            <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(message).then(() => toast('Message copied'))}><Icon name="copy" />Copy</button>
+            <a className="btn btn-wa btn-sm" href={waText} target="_blank" rel="noopener noreferrer" onClick={sendMasked}><Icon name="whatsapp" />{t('Send on WhatsApp')}</a>
+            <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(message).then(() => toast(t('Message copied')))}><Icon name="copy" />{t('Copy')}</button>
           </div>
         </div>
       )}
@@ -667,6 +683,7 @@ function Copilot({ lead, canWork, notes, onTidy, getPhone }) {
 
 // One-time move of leads saved by the old browser-only pilot.
 function PilotMigration({ onMoved }) {
+  const t = useT();
   const [old, setOld] = useState([]);
   const [state, setState] = useState('');
   useEffect(() => {
@@ -688,22 +705,23 @@ function PilotMigration({ onMoved }) {
       localStorage.setItem(OLD_PILOT_KEY + '.moved', localStorage.getItem(OLD_PILOT_KEY));
       localStorage.removeItem(OLD_PILOT_KEY);
       setOld([]);
-      setState(`${result.added} lead${result.added === 1 ? '' : 's'} moved into your account.`);
+      setState(t(result.added === 1 ? '{added} lead moved into your account.' : '{added} leads moved into your account.', { added: result.added }));
       onMoved();
-    } catch (e) { setState(e.message); }
+    } catch (e) { setState(t.msg(e.message)); }
   }
 
   return (
     <div className="notice info" style={{ marginBottom: 18 }}>
       <Icon name="info" />
-      <div className="grow">{state && state !== 'busy' ? state : `${old.length} lead${old.length === 1 ? '' : 's'} from the earlier pilot ${old.length === 1 ? 'is' : 'are'} saved only in this browser.`}</div>
-      {old.length > 0 && <button className="btn btn-primary btn-sm" disabled={state === 'busy'} onClick={move}>Move into my account</button>}
+      <div className="grow">{state && state !== 'busy' ? state : t(old.length === 1 ? '{n} lead from the earlier pilot is saved only in this browser.' : '{n} leads from the earlier pilot are saved only in this browser.', { n: old.length })}</div>
+      {old.length > 0 && <button className="btn btn-primary btn-sm" disabled={state === 'busy'} onClick={move}>{t('Move into my account')}</button>}
     </div>
   );
 }
 
 // On a phone, once: suggest adding TAG CRM to the home screen.
 function InstallTip() {
+  const t = useT();
   const app = useInstall();
   const desktop = useDesktop();
   const [hidden, setHidden] = useState(true);
@@ -713,9 +731,9 @@ function InstallTip() {
   return (
     <div className="notice info install-tip" style={{ marginBottom: 18 }}>
       <Icon name="phone" />
-      <div className="grow"><strong>Get the TAG CRM app.</strong> {app.canInstall ? 'Add it to your home screen: it opens full screen and can alert you for callbacks.' : 'Tap Share, then “Add to Home Screen”. Then open it from there to turn on alerts.'}</div>
-      {app.canInstall && <button className="btn btn-dark btn-sm" onClick={async () => { if (await app.install()) close(); }}>Install</button>}
-      <button className="icon-btn" onClick={close} aria-label="Hide"><Icon name="x" /></button>
+      <div className="grow"><strong>{t('Get the TAG CRM app.')}</strong> {app.canInstall ? t('Add it to your home screen: it opens full screen and can alert you for callbacks.') : t('Tap Share, then “Add to Home Screen”. Then open it from there to turn on alerts.')}</div>
+      {app.canInstall && <button className="btn btn-dark btn-sm" onClick={async () => { if (await app.install()) close(); }}>{t('Install')}</button>}
+      <button className="icon-btn" onClick={close} aria-label={t('Hide')}><Icon name="x" /></button>
     </div>
   );
 }

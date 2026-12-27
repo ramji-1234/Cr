@@ -5,12 +5,18 @@ import { BOOKING_COLUMNS } from '@/lib/realty';
 import { logPortal, portalByToken, portalUnlocked } from '@/lib/portal';
 import { BookingSheet } from '../../../components/booking-sheet';
 import PrintBar from '../../../components/print-bar';
+import { guestLang } from '@/lib/i18n/server';
+import { I18nProvider } from '@/app/components/ui';
 
 // The booking form (real estate) from the customer's portal.
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Booking form', robots: { index: false, follow: false } };
+export async function generateMetadata({ params, searchParams }) {
+  const portal = await portalByToken((await params).token);
+  const { t } = await guestLang(portal?.companyId, searchParams);
+  return { title: t('Booking form'), robots: { index: false, follow: false } };
+}
 
-export default async function PortalBooking({ params }) {
+export default async function PortalBooking({ params, searchParams }) {
   const { token } = await params;
   const portal = await portalByToken(token);
   if (!portal || !(await portalUnlocked(portal))) notFound();
@@ -23,10 +29,11 @@ export default async function PortalBooking({ params }) {
     billingOf(portal.companyId), scheduleFor({ companyId: portal.companyId, timeZone: portal.zone }, portal.dealId),
     query('SELECT rera FROM projects WHERE id = $1 AND company_id = $2', [booking.projectId, portal.companyId]),
   ]);
+  const { t, lang, dict, other } = await guestLang(portal.companyId, searchParams);
   return (
     <main className="print-page public">
-      <PrintBar back={`/portal/${token}`}>Booking form {booking.number} · choose “Save as PDF” in the print window to keep a copy.</PrintBar>
-      <BookingSheet booking={booking} billing={billing} schedule={schedule} rera={p?.rera} logoUrl={billing.hasLogo ? `/portal/${token}/logo` : null} />
+      <I18nProvider lang={lang} dict={dict}><PrintBar other={other} back={`/portal/${token}`}>{t('Booking form {number} · choose “Save as PDF” in the print window to keep a copy.', { number: booking.number })}</PrintBar></I18nProvider>
+      <BookingSheet t={t} lang={lang} booking={booking} billing={billing} schedule={schedule} rera={p?.rera} logoUrl={billing.hasLogo ? `/portal/${token}/logo` : null} />
     </main>
   );
 }

@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { useT } from './ui';
 
 // Ask TAG: TAG CRM's own 3D robot, built from simple shapes with Three.js.
 // mood: 'idle' | 'thinking' | 'happy'. The robot watches the mouse, blinks, floats and waves.
 // If WebGL is not available the box stays empty and the page still works.
 export default function Robot({ mood = 'idle', className = '', showRing = true, wave = true, label = 'Ask TAG, the TAG CRM robot' }) {
+  const t = useT();
   const box = useRef(null);
   const moodRef = useRef(mood);
   moodRef.current = mood;
@@ -237,5 +239,5 @@ export default function Robot({ mood = 'idle', className = '', showRing = true, 
     return () => { cancelled = true; stop(); };
   }, [showRing, wave]);
 
-  return <div ref={box} className={'robot3d ' + className} role="img" aria-label={label} />;
+  return <div ref={box} className={'robot3d ' + className} role="img" aria-label={t(label)} />;
 }

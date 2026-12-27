@@ -56,7 +56,7 @@ export default function Settings() {
         {CHAT_BOT && admin && <GreetingClips />}
         {admin && <section className="card settings-card">
           <div className="card-head"><div className="head-ico"><Icon name="plug" /></div><div><h2>{t('Connect apps')}</h2>
-            <span className="hint">WhatsApp, email, SMS, cloud calling and lead sources now have their own heading in the menu.</span></div></div>
+            <span className="hint">{t('WhatsApp, email, SMS, cloud calling and lead sources now have their own heading in the menu.')}</span></div></div>
           <div className="card-pad"><div className="row-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <Link href="/channels" className="btn"><Icon name="whatsapp" />{t('WhatsApp, email & SMS')}</Link>
             <Link href="/sources" className="btn"><Icon name="bolt" />{t('Lead sources')}</Link>
@@ -166,7 +166,7 @@ function Password() {
           <input id="pw-new" name="password" type="password" className="input" required minLength={8} autoComplete="new-password" /></div>
         <div className="field"><label className="label" htmlFor="pw-again">{t('New password again')}</label>
           <input id="pw-again" name="again" type="password" className="input" required minLength={8} autoComplete="new-password" /></div>
-        {error && <p className="error-text" role="alert">{error}</p>}
+        {error && <p className="error-text" role="alert">{t.msg(error)}</p>}
         <div><button className="btn btn-primary" disabled={busy}>{t(busy ? 'Saving…' : hasOne ? 'Change password' : 'Add password')}</button>
           {hasOne && <button type="button" className="btn btn-ghost" onClick={async () => {
             try { await api('/api/auth/forgot', { method: 'POST', body: { email: user.email } }); toast(t('Reset link sent to {email}', { email: user.email })); }
@@ -214,6 +214,7 @@ async function shrinkLogo(file) {
 }
 
 function Company({ user }) {
+  const t = useT();
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState(user.companyName);
@@ -229,60 +230,61 @@ function Company({ user }) {
 
   async function save(e) {
     e.preventDefault(); setBusy(true);
-    try { await api('/api/company', { method: 'PATCH', body: { name, timeZone: zone } }); toast('Company details saved'); router.refresh(); }
+    try { await api('/api/company', { method: 'PATCH', body: { name, timeZone: zone } }); toast(t('Company details saved')); router.refresh(); }
     catch (err) { toast(err.message, true); }
     setBusy(false);
   }
   async function upload(file) {
     if (!file) return;
-    if (!file.type.startsWith('image/')) { toast('Choose a PNG, JPG or WebP image.', true); return; }
+    if (!file.type.startsWith('image/')) { toast(t('Choose a PNG, JPG or WebP image.'), true); return; }
     setLogoBusy(true);
     try {
       const small = await shrinkLogo(file);
       const form = new FormData(); form.append('file', small);
       const r = await fetch('/api/company/logo', { method: 'POST', body: form });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Upload failed.');
-      toast('Logo updated'); router.refresh();
+      if (!r.ok) throw new Error(d.error || t('Upload failed.'));
+      toast(t('Logo updated')); router.refresh();
     } catch (err) { toast(err.message, true); }
     setLogoBusy(false);
     input.current.value = '';
   }
   async function removeLogo() {
-    try { await api('/api/company/logo', { method: 'DELETE' }); toast('Logo removed'); router.refresh(); }
+    try { await api('/api/company/logo', { method: 'DELETE' }); toast(t('Logo removed')); router.refresh(); }
     catch (err) { toast(err.message, true); }
   }
   const logoUrl = user.hasLogo ? `/api/company/logo?v=${new Date(user.logoUpdatedAt).getTime()}` : null;
 
   return (
-    <Section icon="building" title="Company" hint="Only owners and admins can change these.">
+    <Section icon="building" title={t('Company')} hint={t('Only owners and admins can change these.')}>
       <div className="logo-row">
-        <div className="logo-box">{logoUrl ? <img src={logoUrl} alt="Company logo" /> : <span>{user.companyName.slice(0, 2).toUpperCase()}</span>}</div>
+        <div className="logo-box">{logoUrl ? <img src={logoUrl} alt={t('Company logo')} /> : <span>{user.companyName.slice(0, 2).toUpperCase()}</span>}</div>
         <div className="stack" style={{ gap: 8 }}>
-          <strong>Company logo</strong>
-          <span className="hint">Shows in the menu and on pages customers open. PNG with a clear background looks best.</span>
+          <strong>{t('Company logo')}</strong>
+          <span className="hint">{t('Shows in the menu and on pages customers open. PNG with a clear background looks best.')}</span>
           <div className="row-gap">
-            <button type="button" className="btn btn-sm" onClick={() => input.current.click()} disabled={logoBusy}><Icon name="upload" />{logoBusy ? 'Uploading…' : logoUrl ? 'Change logo' : 'Upload logo'}</button>
-            {logoUrl && <button type="button" className="btn btn-ghost btn-sm" onClick={removeLogo}>Remove</button>}
+            <button type="button" className="btn btn-sm" onClick={() => input.current.click()} disabled={logoBusy}><Icon name="upload" />{logoBusy ? t('Uploading…') : logoUrl ? t('Change logo') : t('Upload logo')}</button>
+            {logoUrl && <button type="button" className="btn btn-ghost btn-sm" onClick={removeLogo}>{t('Remove')}</button>}
           </div>
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => upload(e.target.files[0])} />
         </div>
       </div>
       <form method="post" className="stack" onSubmit={save}>
-        <div className="field"><label className="label" htmlFor="c-name">Company name</label>
+        <div className="field"><label className="label" htmlFor="c-name">{t('Company name')}</label>
           <input id="c-name" className="input" value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></div>
-        <div className="field"><label className="label" htmlFor="c-zone">Time zone</label>
+        <div className="field"><label className="label" htmlFor="c-zone">{t('Time zone')}</label>
           <select id="c-zone" className="select" value={zone} onChange={e => setZone(e.target.value)}>
             {zones.map(z => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
           </select>
-          <span className="hint">Used for dates in exports and for Ask TAG’s “today”.</span></div>
-        <div><button className="btn btn-primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save company'}</button></div>
+          <span className="hint">{t('Used for dates in exports and for Ask TAG’s “today”.')}</span></div>
+        <div><button className="btn btn-primary" disabled={busy || !changed}>{busy ? t('Saving…') : t('Save company')}</button></div>
       </form>
     </Section>
   );
 }
 
 function Alerts() {
+  const t = useT();
   const [s, setS] = useState(null);
   const [morning, setMorning] = useState(true);
   const [perm, setPerm] = useState('unsupported');
@@ -296,33 +298,34 @@ function Alerts() {
   if (!s) return null;
   const update = next => { const all = { ...s, ...next }; setS(all); saveVoiceSettings(all); };
   return (
-    <Section icon="bell" title="Alerts and motion on this device" hint="Saved in this browser, so each laptop or phone can be different.">
-      <label className="toggle"><input type="checkbox" checked={s.on} onChange={e => update({ on: e.target.checked })} /> {CHAT_BOT ? 'Ask TAG speaks' : 'Speak'} reminders and callback alerts</label>
-      {CHAT_BOT && <label className="toggle"><input type="checkbox" checked={morning} onChange={e => { setMorning(e.target.checked); localStorage.setItem(MORNING_KEY, e.target.checked ? 'on' : 'off'); }} /> Ask TAG reads out my plan once a day, when I first open the CRM</label>}
-      {CHAT_BOT && <label className="toggle"><input type="checkbox" checked={Boolean(s.replies)} onChange={e => update({ replies: e.target.checked })} /> Read every Ask TAG answer aloud</label>}
-      <label className="toggle"><input type="checkbox" checked={!still} onChange={e => { setStill(!e.target.checked); setBallStill(!e.target.checked); }} /> Moving blue ball in the background</label>
+    <Section icon="bell" title={t('Alerts and motion on this device')} hint={t('Saved in this browser, so each laptop or phone can be different.')}>
+      <label className="toggle"><input type="checkbox" checked={s.on} onChange={e => update({ on: e.target.checked })} /> {t(CHAT_BOT ? 'Ask TAG speaks reminders and callback alerts' : 'Speak reminders and callback alerts')}</label>
+      {CHAT_BOT && <label className="toggle"><input type="checkbox" checked={morning} onChange={e => { setMorning(e.target.checked); localStorage.setItem(MORNING_KEY, e.target.checked ? 'on' : 'off'); }} /> {t('Ask TAG reads out my plan once a day, when I first open the CRM')}</label>}
+      {CHAT_BOT && <label className="toggle"><input type="checkbox" checked={Boolean(s.replies)} onChange={e => update({ replies: e.target.checked })} /> {t('Read every Ask TAG answer aloud')}</label>}
+      <label className="toggle"><input type="checkbox" checked={!still} onChange={e => { setStill(!e.target.checked); setBallStill(!e.target.checked); }} /> {t('Moving blue ball in the background')}</label>
       <div className="row-gap">
-        {perm === 'default' && <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPerm)}><Icon name="bell" />Allow pop-up alerts</button>}
-        {perm === 'granted' && <span className="pill ok"><Icon name="check" size={13} />Pop-up alerts allowed</span>}
-        {perm === 'denied' && <span className="hint">Pop-up alerts are blocked in this browser’s site settings.</span>}
-        <button className="btn btn-sm btn-ghost" onClick={() => speak(CHAT_BOT ? 'Hello! I am Ask TAG. Your first call today is at eleven.' : 'Your first call today is at eleven.', { force: true })}><Icon name="speaker" />Test voice</button>
+        {perm === 'default' && <button className="btn btn-sm" onClick={() => Notification.requestPermission().then(setPerm)}><Icon name="bell" />{t('Allow pop-up alerts')}</button>}
+        {perm === 'granted' && <span className="pill ok"><Icon name="check" size={13} />{t('Pop-up alerts allowed')}</span>}
+        {perm === 'denied' && <span className="hint">{t('Pop-up alerts are blocked in this browser’s site settings.')}</span>}
+        <button className="btn btn-sm btn-ghost" onClick={() => speak(CHAT_BOT ? 'Hello! I am Ask TAG. Your first call today is at eleven.' : 'Your first call today is at eleven.', { force: true })}><Icon name="speaker" />{t('Test voice')}</button>
       </div>
-      {CHAT_BOT && <span className="hint">Pick the voice and speed from the settings button in Ask TAG.</span>}
+      {CHAT_BOT && <span className="hint">{t('Pick the voice and speed from the settings button in Ask TAG.')}</span>}
     </Section>
   );
 }
 
 function YourData({ admin, canExport }) {
+  const t = useT();
   if (!canExport) return (
-    <Section icon="download" title="Your data" hint="Downloads are switched off for you.">
-      <p className="hint" style={{ margin: 0 }}>Your admin has turned off downloading leads to Excel for your account. Ask them if you need a copy.</p>
+    <Section icon="download" title={t('Your data')} hint={t('Downloads are switched off for you.')}>
+      <p className="hint" style={{ margin: 0 }}>{t('Your admin has turned off downloading leads to Excel for your account. Ask them if you need a copy.')}</p>
     </Section>
   );
   return (
-    <Section icon="download" title="Your data" hint="It’s yours. Take it out any time.">
-      <p className="hint" style={{ margin: 0 }}>{admin ? 'Download every lead in your company' : 'Download the leads assigned to you'}, with status, tags, source, callbacks and the last call note, as Excel or CSV.</p>
+    <Section icon="download" title={t('Your data')} hint={t('It’s yours. Take it out any time.')}>
+      <p className="hint" style={{ margin: 0 }}>{t(admin ? 'Download every lead in your company, with status, tags, source, callbacks and the last call note, as Excel or CSV.' : 'Download the leads assigned to you, with status, tags, source, callbacks and the last call note, as Excel or CSV.')}</p>
       <div className="row-gap">
-        <a className="btn btn-sm" href="/api/leads/export?format=xlsx"><Icon name="table" />Excel (.xlsx)</a>
+        <a className="btn btn-sm" href="/api/leads/export?format=xlsx"><Icon name="table" />{t('Excel (.xlsx)')}</a>
         <a className="btn btn-sm" href="/api/leads/export?format=csv"><Icon name="file" />CSV</a>
       </div>
     </Section>

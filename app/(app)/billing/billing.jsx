@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Icon from '../../components/icons';
 import PlanCards from '../../components/plan-cards';
-import { Modal, api, isAdmin, rupees, useSession, useToast } from '../../components/ui';
+import { Modal, api, isAdmin, rupees, useSession, useToast, useT } from '../../components/ui';
 import { setupOf } from '@/lib/industries';
 import { AUTOPAY_NOTICE_DAYS, PLANS, PLAN_DAYS, TRIAL_DAYS, quote } from '@/lib/plans';
+import { dateLang } from '@/lib/i18n/languages';
 
 const RAZORPAY = 'https://checkout.razorpay.com/v1/checkout.js', CASHFREE = 'https://sdk.cashfree.com/js/v3/cashfree.js';
 function loadScript(src, ready) {
@@ -20,6 +21,7 @@ function loadScript(src, ready) {
 }
 
 export default function Billing() {
+  const t = useT();
   const user = useSession();
   const toast = useToast();
   const [info, setInfo] = useState(null);
@@ -37,7 +39,7 @@ export default function Billing() {
   useEffect(() => { api('/api/billing').then(setInfo).catch(e => setError(e.message)); }, []);
   // Formatted in the browser so the date matches the viewer's language and time zone.
   const expiresAt = info?.access?.expiresAt ?? user.access.expiresAt;
-  useEffect(() => { setDateText(new Date(expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })); }, [expiresAt]);
+  useEffect(() => { setDateText(new Date(expiresAt).toLocaleDateString(dateLang(), { day: 'numeric', month: 'long', year: 'numeric' })); }, [expiresAt]);
 
   // Cashfree sends people back to /billing?order=…
   useEffect(() => {
@@ -48,7 +50,7 @@ export default function Billing() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isAdmin(user)) {
-    return <div className="card card-pad"><h2>Plan & billing</h2><p className="hint" style={{ marginTop: 8 }}>Only the account owner and admins can manage the plan.</p></div>;
+    return <div className="card card-pad"><h2>{t('Plan & billing')}</h2><p className="hint" style={{ marginTop: 8 }}>{t('Only the account owner and admins can manage the plan.')}</p></div>;
   }
 
   const access = info?.access ?? user.access;
@@ -56,7 +58,7 @@ export default function Billing() {
   async function confirm(body) {
     const r = await api('/api/billing/confirm', { method: 'POST', body });
     if (r.pending) return false;
-    toast('Plan activated. Thank you!');
+    toast(t('Plan activated. Thank you!'));
     setTimeout(() => window.location.assign('/billing'), 900);
     return true;
   }
@@ -65,7 +67,7 @@ export default function Billing() {
   async function check(orderId) {
     setChecking(true);
     try { if (await confirm({ orderId })) return; } catch { /* settle() looks again */ }
-    if (!await settle()) setError('No payment has reached us for this order. If money was taken, your plan starts by itself in a few minutes, so please don’t pay again. If not, you can choose a plan again.');
+    if (!await settle()) setError(t('No payment has reached us for this order. If money was taken, your plan starts by itself in a few minutes, so please don’t pay again. If not, you can choose a plan again.'));
     setChecking(false);
   }
 
@@ -80,12 +82,12 @@ export default function Billing() {
     }
     setChecking(false);
     if (state === 'active') {
-      toast('Auto-pay is on. You’re all set!');
+      toast(t('Auto-pay is on. You’re all set!'));
       setTimeout(() => window.location.assign('/billing'), 900);
     } else {
       setError(state === 'pending'
-        ? 'Your bank hasn’t confirmed auto-pay yet. If you approved it, it starts by itself in a few minutes. If you closed the page, you can try again.'
-        : 'Auto-pay was not approved, so nothing was started. You can try again, or use another UPI app or card.');
+        ? t('Your bank hasn’t confirmed auto-pay yet. If you approved it, it starts by itself in a few minutes. If you closed the page, you can try again.')
+        : t('Auto-pay was not approved, so nothing was started. You can try again, or use another UPI app or card.'));
     }
   }
 
@@ -109,8 +111,8 @@ export default function Billing() {
     try {
       const r = await api('/api/billing/autopay/cancel', { method: 'POST', body: {} });
       setInfo(await api('/api/billing'));
-      if (r.late) setError('Auto-pay is cancelled. One payment was already with your bank and may still go through. If it does, you get the full plan for it.');
-      else toast('Auto-pay is cancelled. No more payments will be taken.');
+      if (r.late) setError(t('Auto-pay is cancelled. One payment was already with your bank and may still go through. If it does, you get the full plan for it.'));
+      else toast(t('Auto-pay is cancelled. No more payments will be taken.'));
     } catch (x) { setError(x.message); }
     setStopping(false); setBusy(null);
   }
@@ -125,7 +127,7 @@ export default function Billing() {
       if (!next) continue;
       setInfo(next);
       if (next.access.expiresAt !== before) {
-        toast('Payment received. Your plan is active.');
+        toast(t('Payment received. Your plan is active.'));
         setTimeout(() => window.location.reload(), 900);
         return true;
       }
@@ -159,10 +161,10 @@ export default function Billing() {
         prefill: order.prefill,
         theme: { color: '#155baa' },
         handler: response => confirm({ orderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature })
-          .catch(e => { setError(`${e.message} If money was taken, your plan will start by itself in a few minutes. Please don’t pay again.`); settle(); }),
+          .catch(e => { setError(t('{message} If money was taken, your plan will start by itself in a few minutes. Please don’t pay again.', { message: t.msg(e.message) })); settle(); }),
         modal: { ondismiss: () => { setBusy(null); settle(); } },
       });
-      checkout.on('payment.failed', r => setError(r.error?.description || 'The payment did not go through.'));
+      checkout.on('payment.failed', r => setError(r.error?.description || t('The payment did not go through.')));
       checkout.open();
     } catch (e) {
       if (e.data?.needPhone) setAskPhone({ plan, seats, period, error: phone ? e.message : '' });
@@ -172,59 +174,59 @@ export default function Billing() {
     }
   }
 
-  const business = setupOf(user).label;
-  const ends = dateText, day = d => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  const business = t(setupOf(user).label);
+  const ends = dateText, day = d => new Date(d + 'T00:00:00').toLocaleDateString(dateLang(), { day: 'numeric', month: 'long', year: 'numeric' });
   const auto = info?.autopay?.active, offer = info?.autopay?.offer, trial = (info ? offer === 'trial' : access.notStarted) && !payNow;
   const price = setup && quote(setup.plan, setup.seats, 'month');
   // The trial's first payment is the day after it ends.
-  const firstDay = setup?.kind === 'trial' ? new Date(Date.now() + (TRIAL_DAYS + 1) * 864e5).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : null;
+  const firstDay = setup?.kind === 'trial' ? new Date(Date.now() + (TRIAL_DAYS + 1) * 864e5).toLocaleDateString(dateLang(), { day: 'numeric', month: 'long' }) : null;
 
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Plan & billing</div>
-          <h1>Pick the plan that fits your calling</h1>
-          <p>Start with {PLANS.calling.name} for one person. Move to {PLANS.team.name} when you add callers. Change any time.</p>
+          <div className="eyebrow">{t('Plan & billing')}</div>
+          <h1>{t('Pick the plan that fits your calling')}</h1>
+          <p>{t('Start with {name} for one person. Move to {name2} when you add callers. Change any time.', { name: PLANS.calling.name, name2: PLANS.team.name })}</p>
         </div>
       </div>
 
       <div className="card card-pad current-plan" style={{ marginBottom: 22 }}>
         <span className="ico ico-brand" style={{ width: 56, height: 56, borderRadius: 16, display: 'grid', placeItems: 'center' }}><Icon name={access.active ? 'shield' : 'lock'} size={26} /></span>
         <div className="grow">
-          <span className={'badge ' + (access.active ? 'badge-brand' : 'badge-amber')}>{access.active ? 'Active' : access.notStarted ? 'Not started' : 'Ended'}</span>
-          <h2>{access.planName}</h2>
+          <span className={'badge ' + (access.active ? 'badge-brand' : 'badge-amber')}>{access.active ? t('Active') : access.notStarted ? t('Not started') : t('Ended')}</span>
+          <h2>{t(access.planName)}</h2>
           <p className="hint">
-            {access.active ? `${access.plan === 'trial' ? 'Trial ends' : 'Paid until'} ${ends} · ${access.daysLeft} day${access.daysLeft === 1 ? '' : 's'} left` : access.notStarted ? `Your ${TRIAL_DAYS} free days begin when you set up auto-pay` : `Ended on ${ends}`}
-            {info && ` · ${info.users} of ${access.seats} user${access.seats === 1 ? '' : 's'}`}
+            {access.active ? t(access.plan === 'trial' ? access.daysLeft === 1 ? 'Trial ends {ends} · {daysLeft} day left' : 'Trial ends {ends} · {daysLeft} days left' : access.daysLeft === 1 ? 'Paid until {ends} · {daysLeft} day left' : 'Paid until {ends} · {daysLeft} days left', { ends, daysLeft: access.daysLeft }) : access.notStarted ? t('Your {TRIALDAYS} free days begin when you set up auto-pay', { TRIALDAYS: TRIAL_DAYS }) : t('Ended on {ends}', { ends })}
+            {info && ` · ${t(access.seats === 1 ? '{users} of {seats} user' : '{users} of {seats} users', { users: info.users, seats: access.seats })}`}
           </p>
         </div>
-        {info?.testMode && <span className="badge badge-amber"><Icon name="info" size={12} />Test mode · no real charges</span>}
+        {info?.testMode && <span className="badge badge-amber"><Icon name="info" size={12} />{t('Test mode · no real charges')}</span>}
       </div>
 
-      {error && <div className="notice danger" style={{ marginBottom: 18 }}><Icon name="alert" /><div className="grow">{error}</div></div>}
+      {error && <div className="notice danger" style={{ marginBottom: 18 }}><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>}
 
-      {checking && <div className="notice info" role="status" style={{ marginBottom: 18 }}><span className="spinner" /><div className="grow">Checking your payment. This can take a few seconds. Please don’t pay again.</div></div>}
+      {checking && <div className="notice info" role="status" style={{ marginBottom: 18 }}><span className="spinner" /><div className="grow">{t('Checking your payment. This can take a few seconds. Please don’t pay again.')}</div></div>}
 
       {auto && (
         <div className="notice info" style={{ marginBottom: 18 }}>
           <Icon name="check" />
-          <div className="grow"><strong>Auto-pay is on.</strong> {rupees(auto.amountPaise / 100)} for {PLANS[auto.plan].name} ({auto.seats} user{auto.seats === 1 ? '' : 's'}) will be taken on {day(auto.nextCharge)}, then every {PLAN_DAYS} days. We’ll email you about {AUTOPAY_NOTICE_DAYS} days before each payment. Cancel anytime. To change your plan, cancel auto-pay first.</div>
-          <button className="btn btn-sm" onClick={() => setStopping(true)}>Cancel auto-pay</button>
+          <div className="grow"><strong>{t('Auto-pay is on.')}</strong> {t(auto.seats === 1 ? '{amount} for {name} ({seats} user) will be taken on {date}, then every {PLANDAYS} days. We’ll email you about {AUTOPAYNOTICEDAYS} days before each payment. Cancel anytime. To change your plan, cancel auto-pay first.' : '{amount} for {name} ({seats} users) will be taken on {date}, then every {PLANDAYS} days. We’ll email you about {AUTOPAYNOTICEDAYS} days before each payment. Cancel anytime. To change your plan, cancel auto-pay first.', { amount: rupees(auto.amountPaise / 100), name: PLANS[auto.plan].name, seats: auto.seats, date: day(auto.nextCharge), PLANDAYS: PLAN_DAYS, AUTOPAYNOTICEDAYS: AUTOPAY_NOTICE_DAYS })}</div>
+          <button className="btn btn-sm" onClick={() => setStopping(true)}>{t('Cancel auto-pay')}</button>
         </div>
       )}
       {offer === 'renew' && (
         <div className="notice" style={{ marginBottom: 18 }}>
           <Icon name="clock" />
-          <div className="grow"><strong>Don’t want to renew by hand?</strong> Turn on auto-pay. We’ll remind you before each payment, and you can cancel anytime.</div>
-          <button className="btn btn-dark btn-sm" onClick={() => setSetup({ kind: 'renew', plan: access.plan, seats: access.seats })}>Turn on auto-pay</button>
+          <div className="grow"><strong>{t('Don’t want to renew by hand?')}</strong> {t('Turn on auto-pay. We’ll remind you before each payment, and you can cancel anytime.')}</div>
+          <button className="btn btn-dark btn-sm" onClick={() => setSetup({ kind: 'renew', plan: access.plan, seats: access.seats })}>{t('Turn on auto-pay')}</button>
         </div>
       )}
       {trial && (
         <div className="notice info" style={{ marginBottom: 18 }}>
           <Icon name="shield" />
-          <div className="grow"><strong>Try TAG CRM free for {TRIAL_DAYS} days.</strong> Choose a plan and set up auto-pay. You pay nothing today, you can cancel anytime, and we’ll email you before the trial ends.</div>
-          <button className="btn btn-sm" onClick={() => setPayNow(true)}>Pay now instead</button>
+          <div className="grow">{t.rich('{TRIALDAYS} Choose a plan and set up auto-pay. You pay nothing today, you can cancel anytime, and we’ll email you before the trial ends.', { TRIALDAYS: <strong>{t('Try TAG CRM free for {TRIALDAYS} days.', { TRIALDAYS: TRIAL_DAYS })}</strong> })}</div>
+          <button className="btn btn-sm" onClick={() => setPayNow(true)}>{t('Pay now instead')}</button>
         </div>
       )}
 
@@ -232,17 +234,17 @@ export default function Billing() {
 
       {info?.payments?.length > 0 && (
         <div className="card" style={{ marginTop: 26 }}>
-          <div className="card-head"><h2>Payment history</h2></div>
+          <div className="card-head"><h2>{t('Payment history')}</h2></div>
           <div className="table-wrap" style={{ border: 0, borderRadius: 0 }}>
             <table className="grid">
-              <thead><tr><th>Date</th><th>Plan</th><th>Users</th><th>Period</th><th>Amount</th></tr></thead>
+              <thead><tr><th>{t('Date')}</th><th>{t('Plan')}</th><th>{t('Users')}</th><th>{t('Period')}</th><th>{t('Amount')}</th></tr></thead>
               <tbody>
                 {info.payments.map(p => (
                   <tr key={p.id}>
                     <td>{new Date(p.paidAt).toLocaleDateString()}</td>
-                    <td>{PLANS[p.plan]?.name ?? p.plan}{/test/.test(p.provider) && <span className="hint"> (test)</span>}</td>
+                    <td>{PLANS[p.plan]?.name ?? p.plan}{/test/.test(p.provider) && <span className="hint"> {t('(test)')}</span>}</td>
                     <td>{p.seats}</td>
-                    <td>{p.period === 'year' ? '1 year' : `${PLAN_DAYS} days`}</td>
+                    <td>{p.period === 'year' ? t('1 year') : t('{PLANDAYS} days', { PLANDAYS: PLAN_DAYS })}</td>
                     <td className="num">{rupees(p.amountPaise / 100)}</td>
                   </tr>
                 ))}
@@ -252,76 +254,76 @@ export default function Billing() {
         </div>
       )}
 
-      <p className="hint" style={{ marginTop: 22, textAlign: 'center' }}>Prices in Indian rupees. {info?.checkout === 'razorpay' ? 'Secure payments by Razorpay (UPI, cards, net banking).' : info?.checkout === 'cashfree' ? 'Secure payments by Cashfree (UPI, cards, net banking).' : ''}</p>
+      <p className="hint" style={{ marginTop: 22, textAlign: 'center' }}>{t('Prices in Indian rupees.')} {info?.checkout === 'razorpay' ? t('Secure payments by Razorpay (UPI, cards, net banking).') : info?.checkout === 'cashfree' ? t('Secure payments by Cashfree (UPI, cards, net banking).') : ''}</p>
 
       {sure && (
-        <Modal title={`${PLANS[sure.plan].name} for ${business} only`} onClose={() => setSure(null)}>
-          <p style={{ marginTop: 0 }}>Each plan is for <b>one type of business</b>. This plan will work for <b>{business}</b>, and you can’t change the type after you buy it.</p>
-          <p className="hint" style={{ marginTop: 10 }}>Do you have another business too? It needs its own account and its own plan. Is {business} wrong? Change it first in Settings.</p>
+        <Modal title={t('{plan} for {business} only', { plan: PLANS[sure.plan].name, business })} onClose={() => setSure(null)}>
+          <p style={{ marginTop: 0 }}>{t.rich('Each plan is for {one}. This plan will work for {business}, and you can’t change the type after you buy it.', { one: <b>{t('one type of business')}</b>, business: <b>{business}</b> })}</p>
+          <p className="hint" style={{ marginTop: 10 }}>{t('Do you have another business too? It needs its own account and its own plan. Is {business} wrong? Change it first in Settings.', { business })}</p>
           <div className="row">
-            <Link className="btn" href="/settings">Change type</Link>
-            <button className="btn btn-primary" onClick={() => { setSure(null); sure.go(); }}><Icon name="check" />Yes, for {business}</button>
+            <Link className="btn" href="/settings">{t('Change type')}</Link>
+            <button className="btn btn-primary" onClick={() => { setSure(null); sure.go(); }}><Icon name="check" />{t('Yes, for {business}', { business })}</button>
           </div>
         </Modal>
       )}
 
       {askPhone && (
-        <Modal title="Your mobile number" onClose={() => setAskPhone(null)}>
+        <Modal title={t('Your mobile number')} onClose={() => setAskPhone(null)}>
           <form onSubmit={e => { e.preventDefault(); choose(askPhone.plan, askPhone.seats, askPhone.period, new FormData(e.currentTarget).get('phone')); }}>
-            <p className="hint">Cashfree needs it for the payment and its receipt.</p>
-            <input className="input" name="phone" type="tel" inputMode="tel" autoComplete="tel" required autoFocus placeholder="98765 43210" aria-label="Your mobile number" style={{ marginTop: 12 }} />
-            {askPhone.error && <div className="notice danger" role="alert" style={{ marginTop: 12 }}><Icon name="alert" /><div className="grow">{askPhone.error}</div></div>}
+            <p className="hint">{t('Cashfree needs it for the payment and its receipt.')}</p>
+            <input className="input" name="phone" type="tel" inputMode="tel" autoComplete="tel" required autoFocus placeholder="98765 43210" aria-label={t('Your mobile number')} style={{ marginTop: 12 }} />
+            {askPhone.error && <div className="notice danger" role="alert" style={{ marginTop: 12 }}><Icon name="alert" /><div className="grow">{t.msg(askPhone.error)}</div></div>}
             <div className="row">
-              <button type="button" className="btn" onClick={() => setAskPhone(null)}>Cancel</button>
-              <button className="btn btn-primary" disabled={Boolean(busy)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}Go to payment</button>
+              <button type="button" className="btn" onClick={() => setAskPhone(null)}>{t('Cancel')}</button>
+              <button className="btn btn-primary" disabled={Boolean(busy)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}{t('Go to payment')}</button>
             </div>
           </form>
         </Modal>
       )}
 
       {setup && price && (
-        <Modal title={setup.kind === 'trial' ? `Start your ${TRIAL_DAYS}-day free trial` : 'Turn on auto-pay'} onClose={() => { if (!busy) setSetup(null); }}>
+        <Modal title={setup.kind === 'trial' ? t('Start your {TRIALDAYS}-day free trial', { TRIALDAYS: TRIAL_DAYS }) : t('Turn on auto-pay')} onClose={() => { if (!busy) setSetup(null); }}>
           <form onSubmit={startAutopay}>
             <div className="summary" style={{ marginTop: 14 }}>
-              <div style={{ flex: 1 }}><small>To pay today</small><b>₹0</b></div>
-              <div style={{ flex: 1 }}><small>{firstDay ? `On ${firstDay}` : 'When your plan ends'}</small><b>{rupees(price.rupees)}</b></div>
+              <div style={{ flex: 1 }}><small>{t('To pay today')}</small><b>₹0</b></div>
+              <div style={{ flex: 1 }}><small>{firstDay ? t('On {firstDay}', { firstDay }) : t('When your plan ends')}</small><b>{rupees(price.rupees)}</b></div>
             </div>
             <ul style={{ margin: '16px 0 0', paddingLeft: 20, display: 'grid', gap: 8, lineHeight: 1.5 }}>
-              <li>{PLANS[setup.plan].name}, {price.seats} user{price.seats === 1 ? '' : 's'}: {rupees(price.rupees)} {firstDay ? 'after the trial, then' : ''} every {PLAN_DAYS} days.</li>
-              <li><strong>Cancel anytime</strong> on this page. {firstDay ? 'Cancel before the trial ends and you pay nothing.' : 'Nothing more is taken after that.'}</li>
-              <li><strong>We’ll remind you</strong> by email about {AUTOPAY_NOTICE_DAYS} days before {firstDay ? 'the trial ends' : 'each payment'}.</li>
-              <li>Your bank may take ₹1 to check your account. It is refunded.</li>
+              <li>{t(price.seats === 1 ? firstDay ? '{name}, {seats} user: {amount} after the trial, then every {PLANDAYS} days.' : '{name}, {seats} user: {amount}  every {PLANDAYS} days.' : firstDay ? '{name}, {seats} users: {amount} after the trial, then every {PLANDAYS} days.' : '{name}, {seats} users: {amount}  every {PLANDAYS} days.', { name: PLANS[setup.plan].name, seats: price.seats, amount: rupees(price.rupees), PLANDAYS: PLAN_DAYS })}</li>
+              <li><strong>{t('Cancel anytime')}</strong> {t(firstDay ? 'on this page. Cancel before the trial ends and you pay nothing.' : 'on this page. Nothing more is taken after that.')}</li>
+              <li><strong>{t('We’ll remind you')}</strong> {t(firstDay ? 'by email about {AUTOPAYNOTICEDAYS} days before the trial ends.' : 'by email about {AUTOPAYNOTICEDAYS} days before each payment.', { AUTOPAYNOTICEDAYS: AUTOPAY_NOTICE_DAYS })}</li>
+              <li>{t('Your bank may take ₹1 to check your account. It is refunded.')}</li>
             </ul>
-            {setup.needPhone && <input className="input" name="phone" type="tel" inputMode="tel" autoComplete="tel" required autoFocus placeholder="Your mobile number, e.g. 98765 43210" aria-label="Your mobile number" style={{ marginTop: 14 }} />}
-            {setup.error && <div className="notice danger" role="alert" style={{ marginTop: 12 }}><Icon name="alert" /><div className="grow">{setup.error}</div></div>}
+            {setup.needPhone && <input className="input" name="phone" type="tel" inputMode="tel" autoComplete="tel" required autoFocus placeholder={t('Your mobile number, e.g. 98765 43210')} aria-label={t('Your mobile number')} style={{ marginTop: 14 }} />}
+            {setup.error && <div className="notice danger" role="alert" style={{ marginTop: 12 }}><Icon name="alert" /><div className="grow">{t.msg(setup.error)}</div></div>}
             <div className="row">
-              <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => setSetup(null)}>Not now</button>
-              <button className="btn btn-primary" disabled={Boolean(busy)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}Set up auto-pay</button>
+              <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => setSetup(null)}>{t('Not now')}</button>
+              <button className="btn btn-primary" disabled={Boolean(busy)}>{busy ? <span className="spinner" /> : <Icon name="arrow" />}{t('Set up auto-pay')}</button>
             </div>
           </form>
         </Modal>
       )}
 
       {stopping && (
-        <Modal title="Cancel auto-pay?" onClose={() => { if (!busy) setStopping(false); }}>
-          <p className="hint">No more payments will be taken. You can keep using TAG CRM until {ends}, and your leads are kept after that.</p>
+        <Modal title={t('Cancel auto-pay?')} onClose={() => { if (!busy) setStopping(false); }}>
+          <p className="hint">{t('No more payments will be taken. You can keep using TAG CRM until {ends}, and your leads are kept after that.', { ends })}</p>
           <div className="row">
-            <button className="btn" disabled={Boolean(busy)} onClick={() => setStopping(false)}>Keep auto-pay</button>
-            <button className="btn btn-danger" disabled={Boolean(busy)} onClick={stopAutopay}>{busy === 'stop' && <span className="spinner" />}Cancel auto-pay</button>
+            <button className="btn" disabled={Boolean(busy)} onClick={() => setStopping(false)}>{t('Keep auto-pay')}</button>
+            <button className="btn btn-danger" disabled={Boolean(busy)} onClick={stopAutopay}>{busy === 'stop' && <span className="spinner" />}{t('Cancel auto-pay')}</button>
           </div>
         </Modal>
       )}
 
       {testOrder && (
-        <Modal title="Test checkout" onClose={() => { setTestOrder(null); setBusy(null); }}>
-          <p className="hint">Payments aren't connected yet, so this activates the plan without charging anything. Real customers will see the payment window here.</p>
+        <Modal title={t('Test checkout')} onClose={() => { setTestOrder(null); setBusy(null); }}>
+          <p className="hint">{t('Payments aren\'t connected yet, so this activates the plan without charging anything. Real customers will see the payment window here.')}</p>
           <div className="summary" style={{ marginTop: 16 }}>
-            <div style={{ flex: 1 }}><small>{testOrder.description}</small><b>{rupees(testOrder.amountPaise / 100)}</b></div>
+            <div style={{ flex: 1 }}><small>{t.msg(testOrder.description)}</small><b>{rupees(testOrder.amountPaise / 100)}</b></div>
           </div>
           <div className="row">
-            <button className="btn" onClick={() => { setTestOrder(null); setBusy(null); }}>Cancel</button>
+            <button className="btn" onClick={() => { setTestOrder(null); setBusy(null); }}>{t('Cancel')}</button>
             <button className="btn btn-primary" onClick={() => confirm({ orderId: testOrder.orderId }).catch(e => { setError(e.message); setTestOrder(null); setBusy(null); })}>
-              <Icon name="check" />Activate (test)
+              <Icon name="check" />{t('Activate (test)')}
             </button>
           </div>
         </Modal>

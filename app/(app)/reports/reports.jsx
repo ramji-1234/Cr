@@ -1,22 +1,23 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Icon from '../../components/icons';
-import { Avatar, Empty, Modal, api, isAdmin, leadsOthers, useSession, useToast } from '../../components/ui';
+import { Avatar, Empty, Modal, api, isAdmin, leadsOthers, useSession, useToast, useT } from '../../components/ui';
 import { BarChart, SERIES } from '../../components/charts';
 import { money, parseMoney } from '@/lib/deals';
 import { EXPENSE_CATEGORIES } from '@/lib/expense-categories';
 import { todayISO, dateText } from '../deal-editor';
+import { dateLang } from '@/lib/i18n/languages';
 
 const monthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-const monthName = key => new Date(key + '-01T00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const monthName = key => new Date(key + '-01T00:00').toLocaleDateString(dateLang(), { month: 'long', year: 'numeric' });
 const shiftMonth = (key, n) => { const d = new Date(key + '-01T00:00'); d.setMonth(d.getMonth() + n); return monthKey(d); };
 const rs = (v, short) => (v < 0 ? '−' : '') + money(Math.abs(v), short);
 const count = v => Number(v).toLocaleString('en-IN');
-const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-const talk = s => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.round(s / 60)} min`);
+const talk = (s, t) => (s >= 3600 ? t('{h}h {m}m', { h: Math.floor(s / 3600), m: Math.round((s % 3600) / 60) }) : t('{n} min', { n: Math.round(s / 60) }));
 
 // The "Sales & profit" tab: one month at a time. `person` and `team` come from the Reports page.
 export function SalesTab({ person, setPerson, team }) {
+  const t = useT();
   const user = useSession();
   const toast = useToast();
   const admin = leadsOthers(user);
@@ -34,7 +35,7 @@ export function SalesTab({ person, setPerson, team }) {
   useEffect(() => { load(); }, [load]);
 
   async function removeExpense(e) {
-    try { await api(`/api/expenses/${e.id}`, { method: 'DELETE' }); toast('Expense deleted'); load(); }
+    try { await api(`/api/expenses/${e.id}`, { method: 'DELETE' }); toast(t('Expense deleted')); load(); }
     catch (err) { toast(err.message, true); }
   }
 
@@ -66,16 +67,16 @@ export function SalesTab({ person, setPerson, team }) {
     <>
       <div className="card card-pad report-bar">
         <div className="month-nav">
-          <button className="icon-btn" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label="Previous month">‹</button>
+          <button className="icon-btn" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label={t('Previous month')}>‹</button>
           <strong>{monthName(month)}</strong>
-          <button className="icon-btn" onClick={() => setMonth(m => shiftMonth(m, 1))} aria-label="Next month" disabled={month >= monthKey(new Date())}>›</button>
-          {month !== monthKey(new Date()) && <button className="link-btn" onClick={() => setMonth(monthKey(new Date()))}>This month</button>}
+          <button className="icon-btn" onClick={() => setMonth(m => shiftMonth(m, 1))} aria-label={t('Next month')} disabled={month >= monthKey(new Date())}>›</button>
+          {month !== monthKey(new Date()) && <button className="link-btn" onClick={() => setMonth(monthKey(new Date()))}>{t('This month')}</button>}
         </div>
         {user.perms?.export && <button className="btn btn-sm" onClick={download} disabled={!data}><Icon name="download" />Excel</button>}
       </div>
 
-      {error && <div className="notice danger" style={{ marginBottom: 14 }}><Icon name="alert" /><div className="grow">{error}</div></div>}
-      {data === null ? <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> Loading report…</div>
+      {error && <div className="notice danger" style={{ marginBottom: 14 }}><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>}
+      {data === null ? <div className="card card-pad"><span className="spinner" style={{ color: 'var(--brand)' }} /> {t('Loading report…')}</div>
         : data && <Body data={data} month={month} admin={admin} canWork={user.access.active} userId={user.id}
           onPerson={setPerson} onMonth={setMonth} onAdd={() => setAdding(true)} onRemove={removeExpense} />}
 
@@ -86,10 +87,11 @@ export function SalesTab({ person, setPerson, team }) {
 }
 
 export function Growth({ value, invert = false }) {
+  const t = useT();
   if (value === null || value === undefined) return null;
   const up = value >= 0;
   const good = invert ? !up : up;
-  return <span className={'growth ' + (value === 0 ? '' : good ? 'up' : 'down')}>{value === 0 ? '±' : up ? '▲' : '▼'} {Math.abs(value)}%<span className="vs"> vs last month</span></span>;
+  return <span className={'growth ' + (value === 0 ? '' : good ? 'up' : 'down')}>{value === 0 ? '±' : up ? '▲' : '▼'} {Math.abs(value)}%<span className="vs"> {t('vs last month')}</span></span>;
 }
 
 export function Tile({ icon, tone, value, label, extra, valueClass = '' }) {
@@ -102,6 +104,7 @@ export function Tile({ icon, tone, value, label, extra, valueClass = '' }) {
 }
 
 function Body({ data, month, admin, canWork, userId, onPerson, onMonth, onAdd, onRemove }) {
+  const t = useT();
   const s = data.summary;
   const [view, setView] = useState('chart');
   const costs = s.dealCost + s.expenses;
@@ -112,52 +115,51 @@ function Body({ data, month, admin, canWork, userId, onPerson, onMonth, onAdd, o
   return (
     <div className="stack report">
       <div className="stats report-stats">
-        <Tile icon="target" tone="brand" value={money(s.revenue, true)} label={`Sales · ${plural(s.won, 'deal')} won`} extra={<Growth value={s.growth.revenue} />} />
+        <Tile icon="target" tone="brand" value={money(s.revenue, true)} label={t(s.won === 1 ? 'Sales · {n} deal won' : 'Sales · {n} deals won', { n: s.won })} extra={<Growth value={s.growth.revenue} />} />
         <Tile icon={loss ? 'alert' : 'check'} tone={loss ? 'rose' : 'green'} valueClass={loss ? 'loss-text' : 'won-text'}
-          value={rs(s.profit, true)} label={loss ? 'Loss this month' : 'Profit this month'} extra={<Growth value={s.growth.profit} />} />
-        <Tile icon="users" tone="violet" value={count(s.converted)} label={`Leads converted${s.conversionRate !== null ? ` · ${s.conversionRate}% of closed leads` : ''}`} extra={<Growth value={s.growth.converted} />} />
-        <Tile icon="flame" tone="amber" value={s.winRate === null ? '–' : s.winRate + '%'} label={s.won + s.lost ? `Win rate · ${s.won} won, ${s.lost} lost` : 'Win rate: no deals closed'}
-          extra={s.won ? <span className="growth">Average deal {money(s.averageDeal, true)}</span> : null} />
-        <Tile icon="card" tone="rose" value={money(costs, true)} label={`Costs · deals ${money(s.dealCost, true)} + spent ${money(s.expenses, true)}`} />
-        <Tile icon="star" tone="brand" value={s.target ? Math.round((s.revenue / s.target) * 100) + '%' : '–'} label={s.target ? `of ${money(s.target, true)} target` : admin ? 'No target set (Deals → Forecast)' : 'No target set yet'} />
-        <Tile icon="phone" tone="blue" value={count(s.calls)} label={`Calls · ${s.connected} connected${s.talkSeconds ? ` · ${talk(s.talkSeconds)}` : ''}`} />
-        <Tile icon="card" tone="green" value={money(s.collected ?? 0, true)} label="Money collected this month" />
+          value={rs(s.profit, true)} label={loss ? t('Loss this month') : t('Profit this month')} extra={<Growth value={s.growth.profit} />} />
+        <Tile icon="users" tone="violet" value={count(s.converted)} label={t('Leads converted{x}', { x: s.conversionRate !== null ? ` · ${t('{conversionRate}% of closed leads', { conversionRate: s.conversionRate })}` : '' })} extra={<Growth value={s.growth.converted} />} />
+        <Tile icon="flame" tone="amber" value={s.winRate === null ? '–' : s.winRate + '%'} label={s.won + s.lost ? t('Win rate · {won} won, {lost} lost', { won: s.won, lost: s.lost }) : t('Win rate: no deals closed')}
+          extra={s.won ? <span className="growth">{t('Average deal {amount}', { amount: money(s.averageDeal, true) })}</span> : null} />
+        <Tile icon="card" tone="rose" value={money(costs, true)} label={t('Costs · deals {amount} + spent {amount2}', { amount: money(s.dealCost, true), amount2: money(s.expenses, true) })} />
+        <Tile icon="star" tone="brand" value={s.target ? Math.round((s.revenue / s.target) * 100) + '%' : '–'} label={s.target ? t('of {amount} target', { amount: money(s.target, true) }) : admin ? t('No target set (Deals → Forecast)') : t('No target set yet')} />
+        <Tile icon="phone" tone="blue" value={count(s.calls)} label={t('Calls · {connected} connected{x}', { connected: s.connected, x: s.talkSeconds ? ` · ${talk(s.talkSeconds, t)}` : '' })} />
+        <Tile icon="card" tone="green" value={money(s.collected ?? 0, true)} label={t('Money collected this month')} />
       </div>
 
       {empty && (
         <div className="notice info"><Icon name="info" /><div className="grow">
-          Nothing to show yet for this period. Numbers appear as deals are <b>won</b> on the Deals page, leads move to a won stage, and expenses are added below.
-          Add a <b>cost</b> to each deal to see true profit.
+          {t.rich('Nothing to show yet for this period. Numbers appear as deals are {b} on the Deals page, leads move to a won stage, and expenses are added below. Add a {b2} to each deal to see true profit.', { b: <b>{t('won')}</b>, b2: <b>{t('cost')}</b> })}
         </div></div>
       )}
 
       <div className="card">
         <div className="card-head">
           <div className="head-ico"><Icon name="chart" /></div>
-          <div className="grow"><h2>Growth: sales and costs</h2><span className="hint">Last 12 months. Costs = deal costs + expenses. Tap a bar for details.</span></div>
-          <div className="segmented small" role="tablist" aria-label="Chart or table">
-            {[['chart', 'Chart'], ['table', 'Table']].map(([id, l]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'on' : ''} onClick={() => setView(id)}>{l}</button>)}
+          <div className="grow"><h2>{t('Growth: sales and costs')}</h2><span className="hint">{t('Last 12 months. Costs = deal costs + expenses. Tap a bar for details.')}</span></div>
+          <div className="segmented small" role="tablist" aria-label={t('Chart or table')}>
+            {[['chart', 'Chart'], ['table', 'Table']].map(([id, l]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'on' : ''} onClick={() => setView(id)}>{t(l)}</button>)}
           </div>
         </div>
         {view === 'chart' ? (
           <div className="card-pad chart-grid">
-            <BarChart label="Sales and costs by month" data={series} selected={month} format={(v, short) => money(v, short)}
-              series={[{ key: 'revenue', label: 'Sales', color: SERIES.blue }, { key: 'costs', label: 'Costs', color: SERIES.orange }]} />
+            <BarChart label={t('Sales and costs by month')} data={series} selected={month} format={(v, short) => money(v, short)}
+              series={[{ key: 'revenue', label: t('Sales'), color: SERIES.blue }, { key: 'costs', label: t('Costs'), color: SERIES.orange }]} />
             <div>
-              <h3 className="chart-title">Profit or loss</h3>
-              <BarChart label="Profit or loss by month" data={series} selected={month} signed height={180} format={(v, short) => rs(v, short)}
-                series={[{ key: 'profit', label: 'Profit', color: SERIES.blue, negColor: SERIES.red, signedLabel: v => (v < 0 ? 'Loss' : 'Profit') }]} />
+              <h3 className="chart-title">{t('Profit or loss')}</h3>
+              <BarChart label={t('Profit or loss by month')} data={series} selected={month} signed height={180} format={(v, short) => rs(v, short)}
+                series={[{ key: 'profit', label: t('Profit'), color: SERIES.blue, negColor: SERIES.red, signedLabel: v => t(v < 0 ? 'Loss' : 'Profit') }]} />
             </div>
             <div>
-              <h3 className="chart-title">Leads: new and converted</h3>
-              <BarChart label="New and converted leads by month" data={series} selected={month} height={180} format={v => count(v)}
-                series={[{ key: 'newLeads', label: 'New leads', color: SERIES.blue }, { key: 'converted', label: 'Converted', color: SERIES.orange }]} />
+              <h3 className="chart-title">{t('Leads: new and converted')}</h3>
+              <BarChart label={t('New and converted leads by month')} data={series} selected={month} height={180} format={v => count(v)}
+                series={[{ key: 'newLeads', label: t('New leads'), color: SERIES.blue }, { key: 'converted', label: t('Converted'), color: SERIES.orange }]} />
             </div>
           </div>
         ) : (
           <div className="table-wrap flat">
             <table className="grid report-table">
-              <thead><tr><th>Month</th><th className="num">Sales</th><th className="num">Won</th><th className="num">Costs</th><th className="num">Profit / loss</th><th className="num">New leads</th><th className="num">Converted</th></tr></thead>
+              <thead><tr><th>{t('Month')}</th><th className="num">{t('Sales')}</th><th className="num">{t('Won')}</th><th className="num">{t('Costs')}</th><th className="num">{t('Profit / loss')}</th><th className="num">{t('New leads')}</th><th className="num">{t('Converted')}</th></tr></thead>
               <tbody>
                 {[...series].reverse().map(m => (
                   <tr key={m.month} className={m.month === month ? 'on' : ''} onClick={() => onMonth(m.month)}>
@@ -173,15 +175,15 @@ function Body({ data, month, admin, canWork, userId, onPerson, onMonth, onAdd, o
 
       {data.scope.everyone && data.people.length > 0 && (
         <div className="card">
-          <div className="card-head"><div className="head-ico"><Icon name="users" /></div><div className="grow"><h2>Each person, {monthName(month)}</h2>
-            <span className="hint">Only owners and admins see this table. Tap a name to see that person’s report.</span></div></div>
+          <div className="card-head"><div className="head-ico"><Icon name="users" /></div><div className="grow"><h2>{t('Each person, {monthName}', { monthName: monthName(month) })}</h2>
+            <span className="hint">{t('Only owners and admins see this table. Tap a name to see that person’s report.')}</span></div></div>
           <div className="table-wrap flat">
             <table className="grid report-table">
-              <thead><tr><th>Person</th><th className="num">Sales</th><th className="num">Won</th><th className="num">Costs</th><th className="num">Profit / loss</th><th className="num">Converted</th><th className="num">Calls</th><th className="num">Target</th></tr></thead>
+              <thead><tr><th>{t('Person')}</th><th className="num">{t('Sales')}</th><th className="num">{t('Won')}</th><th className="num">{t('Costs')}</th><th className="num">{t('Profit / loss')}</th><th className="num">{t('Converted')}</th><th className="num">{t('Calls')}</th><th className="num">{t('Target')}</th></tr></thead>
               <tbody>
                 {[...data.people].sort((a, b) => b.revenue - a.revenue || b.converted - a.converted).map(p => (
                   <tr key={p.id} onClick={() => onPerson(p.id)}>
-                    <td><span className="person-cell"><Avatar name={p.name} size="xs" /><span>{p.name}{p.id === userId ? ' (you)' : ''}</span></span></td>
+                    <td><span className="person-cell"><Avatar name={p.name} size="xs" /><span>{p.name}{p.id === userId ? ' ' + t('(you)') : ''}</span></span></td>
                     <td className="num">{money(p.revenue, true)}</td><td className="num">{p.won}</td><td className="num">{money(p.dealCost + p.expenses, true)}</td>
                     <td className={'num ' + (p.profit < 0 ? 'loss-text' : p.profit > 0 ? 'won-text' : '')}>{rs(p.profit, true)}</td>
                     <td className="num">{p.converted}</td><td className="num">{p.calls}</td>
@@ -196,13 +198,13 @@ function Body({ data, month, admin, canWork, userId, onPerson, onMonth, onAdd, o
 
       <div className="report-two">
         <div className="card">
-          <div className="card-head"><div className="head-ico"><Icon name="check" /></div><div className="grow"><h2>Deals won</h2><span className="hint">Biggest first, {monthName(month)}</span></div></div>
-          {data.topDeals.length === 0 ? <Empty icon="target" title="No deals won this month">Mark deals as won on the Deals page and they show up here.</Empty> : (
+          <div className="card-head"><div className="head-ico"><Icon name="check" /></div><div className="grow"><h2>{t('Deals won')}</h2><span className="hint">{t('Biggest first, {monthName}', { monthName: monthName(month) })}</span></div></div>
+          {data.topDeals.length === 0 ? <Empty icon="target" title={t('No deals won this month')}>{t('Mark deals as won on the Deals page and they show up here.')}</Empty> : (
             <ul className="report-list">
               {data.topDeals.map(d => (
                 <li key={d.id}>
                   <span className="grow"><strong>{d.title}</strong><small>{[d.leadName, d.ownerName, dateText(d.closedAt)].filter(Boolean).join(' · ')}</small></span>
-                  <span className="amount"><b>{money(d.value, true)}</b>{d.cost > 0 && <small>profit {rs(d.value - d.cost, true)}</small>}</span>
+                  <span className="amount"><b>{money(d.value, true)}</b>{d.cost > 0 && <small>{t('profit {rs}', { rs: rs(d.value - d.cost, true) })}</small>}</span>
                 </li>
               ))}
             </ul>
@@ -210,15 +212,15 @@ function Body({ data, month, admin, canWork, userId, onPerson, onMonth, onAdd, o
         </div>
 
         <div className="card">
-          <div className="card-head"><div className="head-ico"><Icon name="card" /></div><div className="grow"><h2>Expenses</h2><span className="hint">Money spent in {monthName(month)}</span></div>
-            {canWork && <button className="btn btn-sm btn-primary" onClick={onAdd}><Icon name="plus" />Add</button>}</div>
-          {data.expenses.length === 0 ? <Empty icon="card" title="No expenses yet">Add salaries, ads, travel and other costs to see real profit and loss.</Empty> : (
+          <div className="card-head"><div className="head-ico"><Icon name="card" /></div><div className="grow"><h2>{t('Expenses')}</h2><span className="hint">{t('Money spent in {monthName}', { monthName: monthName(month) })}</span></div>
+            {canWork && <button className="btn btn-sm btn-primary" onClick={onAdd}><Icon name="plus" />{t('Add')}</button>}</div>
+          {data.expenses.length === 0 ? <Empty icon="card" title={t('No expenses yet')}>{t('Add salaries, ads, travel and other costs to see real profit and loss.')}</Empty> : (
             <ul className="report-list">
               {data.expenses.map(e => (
                 <li key={e.id}>
-                  <span className="grow"><strong>{e.category}</strong><small>{[dateText(e.spentOn), e.userName ?? 'Whole company', e.note].filter(Boolean).join(' · ')}</small></span>
+                  <span className="grow"><strong>{t(e.category)}</strong><small>{[dateText(e.spentOn), e.userName ?? t('Whole company'), e.note].filter(Boolean).join(' · ')}</small></span>
                   <span className="amount"><b>{money(e.amount, true)}</b></span>
-                  {canWork && (admin || e.createdBy === userId) && <button className="icon-btn del-btn" onClick={() => onRemove(e)} aria-label={`Delete ${e.category} expense`}><Icon name="trash" /></button>}
+                  {canWork && (admin || e.createdBy === userId) && <button className="icon-btn del-btn" onClick={() => onRemove(e)} aria-label={t('Delete {category} expense', { category: t(e.category) })}><Icon name="trash" /></button>}
                 </li>
               ))}
             </ul>
@@ -230,6 +232,7 @@ function Body({ data, month, admin, canWork, userId, onPerson, onMonth, onAdd, o
 }
 
 function ExpenseForm({ admin, team, month, defaultFor, onClose, onSaved }) {
+  const t = useT();
   const toast = useToast();
   const thisMonth = monthKey(new Date());
   const [form, setForm] = useState({ category: EXPENSE_CATEGORIES[0], amount: '', spentOn: month === thisMonth ? todayISO() : month + '-01', note: '', userId: defaultFor });
@@ -239,41 +242,41 @@ function ExpenseForm({ admin, team, month, defaultFor, onClose, onSaved }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!parsed) { toast('Enter the amount in rupees, like 15000 or 1.5 lakh.', true); return; }
+    if (!parsed) { toast(t('Enter the amount in rupees, like 15000 or 1.5 lakh.'), true); return; }
     setBusy(true);
     try {
       await api('/api/expenses', { method: 'POST', body: { category: form.category, amount: parsed, spentOn: form.spentOn, note: form.note, ...(admin ? { userId: form.userId || null } : {}) } });
-      toast('Expense added');
+      toast(t('Expense added'));
       onSaved();
     } catch (err) { toast(err.message, true); setBusy(false); }
   }
 
   return (
-    <Modal title="Add an expense" onClose={busy ? undefined : onClose}>
+    <Modal title={t('Add an expense')} onClose={busy ? undefined : onClose}>
       <form method="post" onSubmit={save}>
         <div className="form-grid">
-          <div className="field"><label className="label" htmlFor="ex-cat">Spent on</label>
+          <div className="field"><label className="label" htmlFor="ex-cat">{t('Spent on')}</label>
             <select id="ex-cat" className="select" value={form.category} onChange={e => set('category', e.target.value)}>
-              {EXPENSE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+              {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{t(c)}</option>)}
             </select></div>
-          <div className="field"><label className="label" htmlFor="ex-amt">Amount (₹)</label>
-            <input id="ex-amt" className="input" inputMode="decimal" value={form.amount} onChange={e => set('amount', e.target.value)} placeholder="e.g. 15000 or 1.5 lakh" autoFocus required />
-            <small className={'hint' + (form.amount && !parsed ? ' bad' : '')}>{form.amount ? (parsed ? money(parsed) : 'Use a number, like 15000') : ' '}</small></div>
-          <div className="field"><label className="label" htmlFor="ex-date">Date</label>
+          <div className="field"><label className="label" htmlFor="ex-amt">{t('Amount (₹)')}</label>
+            <input id="ex-amt" className="input" inputMode="decimal" value={form.amount} onChange={e => set('amount', e.target.value)} placeholder={t('e.g. 15000 or 1.5 lakh')} autoFocus required />
+            <small className={'hint' + (form.amount && !parsed ? ' bad' : '')}>{form.amount ? (parsed ? money(parsed) : t('Use a number, like 15000')) : ' '}</small></div>
+          <div className="field"><label className="label" htmlFor="ex-date">{t('Date')}</label>
             <input id="ex-date" className="input" type="date" value={form.spentOn} max={todayISO()} onChange={e => set('spentOn', e.target.value)} required /></div>
           {admin ? (
-            <div className="field"><label className="label" htmlFor="ex-for">For</label>
+            <div className="field"><label className="label" htmlFor="ex-for">{t('For')}</label>
               <select id="ex-for" className="select" value={form.userId} onChange={e => set('userId', e.target.value)}>
-                <option value="">Whole company</option>
+                <option value="">{t('Whole company')}</option>
                 {team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select></div>
-          ) : <div className="field"><span className="label">For</span><p className="hint" style={{ margin: '8px 0 0' }}>You. Your admins can see it.</p></div>}
-          <div className="full field"><label className="label" htmlFor="ex-note">Note <span className="opt">optional</span></label>
-            <input id="ex-note" className="input" maxLength={200} value={form.note} onChange={e => set('note', e.target.value)} placeholder="e.g. Facebook ads for Baner project" /></div>
+          ) : <div className="field"><span className="label">{t('For')}</span><p className="hint" style={{ margin: '8px 0 0' }}>{t('You. Your admins can see it.')}</p></div>}
+          <div className="full field"><label className="label" htmlFor="ex-note">{t('Note')} <span className="opt">{t('optional')}</span></label>
+            <input id="ex-note" className="input" maxLength={200} value={form.note} onChange={e => set('note', e.target.value)} placeholder={t('e.g. Facebook ads for Baner project')} /></div>
         </div>
         <div className="row">
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Add expense'}</button>
+          <button type="button" className="btn" onClick={onClose} disabled={busy}>{t('Cancel')}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? t('Saving…') : t('Add expense')}</button>
         </div>
       </form>
     </Modal>
