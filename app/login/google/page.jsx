@@ -5,7 +5,6 @@ import { googlePerson } from '@/lib/google';
 import { dictFor, pageLang, serverT, titleIn } from '@/lib/i18n/server';
 import { INDUSTRIES } from '@/lib/industries';
 import AuthForm from '../../auth-form';
-import { countryField } from '../../auth-pages';
 
 export const dynamic = 'force-dynamic';
 export const generateMetadata = titleIn('Continue with Google');
@@ -24,7 +23,6 @@ export default async function GoogleStep() {
       note={t('Is your team already on TAG CRM? Don’t create a company here. Ask your admin to add this email on the Team page.')}
       abroad={{ after: '/', company: t('e.g. Bright Smile Dental') }}
       fields={[
-        countryField(t),
         { name: 'company', label: t('Company name'), autoComplete: 'organization', placeholder: t('e.g. Sharma Dental Clinic') },
         { name: 'industry', label: t('What do you sell?'), value: person.industry ?? undefined, options: Object.entries(INDUSTRIES).map(([value, x]) => ({ value, label: `${t(x.label)} · ${t(x.blurb)}` })), why: t('One plan is for one type of business. A second business needs its own account and plan.') },
         { name: 'name', label: t('Your name'), autoComplete: 'name', value: person.name },

@@ -11,7 +11,7 @@ import { deviceName, makeT } from '@/lib/i18n/translate';
 import { LANGUAGES, LANG_COOKIE } from '@/lib/i18n/languages';
 import { SIGN_IN_ROBOT } from '@/lib/features';
 import { mobileNumber } from '@/lib/phone';
-import { countryOf, countryOfZone, isAbroad } from '@/lib/countries';
+import { countryOf, isAbroad, keepCountry, visitorCountry } from '@/lib/countries';
 import SoftRing, { SwapText, pause, wantsStill } from './components/soft-ring';
 
 // The language picker on the sign-in pages: remembered in a cookie (and saved to the profile once signed in).
@@ -41,7 +41,7 @@ const GoogleMark = () => (
 );
 
 // The picture beside each field.
-const FIELD_ICON = { country: 'globe', company: 'briefcase', industry: 'target', name: 'user', phone: 'phone', email: 'mail', password: 'lock', code: 'shield' };
+const FIELD_ICON = { company: 'briefcase', industry: 'target', name: 'user', phone: 'phone', email: 'mail', password: 'lock', code: 'shield' };
 
 // Shared sign-in / sign-up page. fields: [{ name, label, type?, autoComplete?, placeholder?, options?, value? (the option chosen at first),
 //   why? (shown instead of the subtitle while this field is open) }]
@@ -51,13 +51,13 @@ const FIELD_ICON = { country: 'globe', company: 'briefcase', industry: 'target',
 // google: address of the "Continue with Google" button. notice: an error to show at first. note: a hint above the fields.
 // auto: send the form by itself on arrival. icon: the picture in the ring. success: the line under “You’re in”.
 // at: 'login' or 'signup' shows the switch between the two, and onSwitch(to) moves there (app/auth-switch.jsx).
-// from: the country in the address (?country=US). Otherwise the device's time zone decides which one is chosen at first.
+// from: the country in the address (?country=US). Otherwise the choice on the website or the device's time zone decides. It is not asked.
 // abroad: { subtitle, after, company } used instead when they are not from India. company: the sample company name.
 // title, subtitle, labels, submit and footer come already translated from the page (lib/i18n/server.js); dict translates the rest.
 export default function AuthForm({ title, subtitle: said, endpoint, fields, submit, footer, hidden, message = false, aside, after: next = '/', lang = 'en', dict, google, notice = '', note, auto = false, icon = 'finger', success, at = null, onSwitch, from = null, abroad = {} }) {
   const t = useMemo(() => makeT(dict), [dict]);
   const [country, setCountry] = useState(from ?? 'IN');
-  useEffect(() => { if (!from) setCountry(countryOfZone(deviceZone())); }, [from]);
+  useEffect(() => { if (from) keepCountry(from); else setCountry(visitorCountry()); }, [from]);
   const far = isAbroad(country), subtitle = (far && abroad.subtitle) || said, after = (far && abroad.after) || next;
   const router = useRouter();
   const form = useRef(null);
@@ -121,7 +121,7 @@ export default function AuthForm({ title, subtitle: said, endpoint, fields, subm
       const response = await fetch(move ? '/api/auth/google/finish' : device ? '/api/auth/login/device' : ticket ? '/api/auth/login/code' : endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(move ? { confirm: true } : device ? { ticket: device.ticket, code: values.code } : ticket ? { ticket, code: values.code } : { ...values, ...hidden, ...(values.country && { zone: deviceZone() }) }),
+        body: JSON.stringify(move ? { confirm: true } : device ? { ticket: device.ticket, code: values.code } : ticket ? { ticket, code: values.code } : { ...values, ...hidden, ...(values.company && { country, zone: deviceZone() }) }),
       });
       const data = await response.json().catch(() => ({}));
       if ((ticket || device) && response.status === 401) { setTicket(null); setDevice(null); setStep(0); throw new Error(t(data.error || 'Please sign in again.')); }
@@ -259,11 +259,7 @@ export default function AuthForm({ title, subtitle: said, endpoint, fields, subm
                     <label className="soft-step" key={f.name} data-here={i === step || undefined}>
                       <Icon name={FIELD_ICON[f.name] ?? 'edit'} strokeWidth={1.5} />
                       <span className="soft-label">{f.label}</span>
-                      {f.name === 'country' ? (
-                        <select name="country" value={country} autoComplete="country" required onChange={e => setCountry(e.target.value)} onFocus={() => setStep(i)}>
-                          {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                      ) : f.options ? (
+                      {f.options ? (
                         <select name={f.name} defaultValue={f.value ?? f.options[0].value} required onFocus={() => setStep(i)}>
                           {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import Icon from './icons';
-import { BULK, BULK_ABROAD, PLANS, PLAN_DAYS, TRIAL_DAYS, dollars, linesFor, quote, quoteAbroad } from '@/lib/plans';
+import { BULK, BULK_ABROAD, PLANS, PLAN_DAYS, TRIAL_DAYS, cash, linesFor, pricesIn, quote, quoteAbroad } from '@/lib/plans';
 import { isAbroad } from '@/lib/countries';
 import { rupees, useT } from './ui';
 import ExpertServices, { ExpertForm } from './expert-services';
@@ -13,12 +13,12 @@ function Lines({ items }) {
   return <ul>{items.map(f => <li key={f}><Icon name="check" />{t.msg(f)}</li>)}</ul>;
 }
 
-const priceOf = (plan, t, abroad) => plan.price ? t('{price} / user / {days} days', { price: abroad ? dollars(plan.usd) : rupees(plan.price), days: PLAN_DAYS }) : t('Priced for what you need');
+const priceOf = (plan, t, country) => plan.price ? t('{price} / user / {days} days', { price: isAbroad(country) ? cash(pricesIn(country)[plan.id], country) : rupees(plan.price), days: PLAN_DAYS }) : t('Priced for what you need');
 
 // Every feature of a plan in a small window, so the cards stay short. A laptop shows all groups side by side; a phone shows
 // one group at a time (the buttons change it), so there is next to nothing to scroll. Closes with the cross, Esc or a tap outside.
-function FeaturesWindow({ start, abroad, onClose }) {
-  const t = useT();
+function FeaturesWindow({ start, country, onClose }) {
+  const t = useT(), abroad = isAbroad(country);
   const box = useRef(null);
   const [id, setId] = useState(start);
   const [open, setOpen] = useState(0);
@@ -35,7 +35,7 @@ function FeaturesWindow({ start, abroad, onClose }) {
           <div className="feat-plans" role="group" aria-label={t('Plan')}>
             {Object.values(PLANS).map(p => <button type="button" key={p.id} className={'btn btn-sm' + (p.id === id ? ' btn-primary' : '')} aria-pressed={p.id === id} onClick={() => show(p.id)}>{p.name}</button>)}
           </div>
-          <p><b>{plan.name}</b> · {priceOf(plan, t, abroad)}</p>
+          <p><b>{plan.name}</b> · {priceOf(plan, t, country)}</p>
         </header>
         <div className="feat-tabs" role="group" aria-label={t('Kind of feature')}>
           {groups.map(([title, icon], i) => <button type="button" key={title} className={'btn btn-sm' + (i === open ? ' btn-primary' : '')} aria-pressed={i === open} onClick={() => setOpen(i)}><Icon name={icon} />{i ? t.msg(title) : t('Main')}</button>)}
@@ -57,7 +57,7 @@ function FeaturesWindow({ start, abroad, onClose }) {
 
 // trial: the buttons start the free trial with auto-pay (28-day plans only). autopay: the public page says the trial needs it.
 // business: what the plan is for, e.g. “Real estate” (in the app).
-// country: outside India the prices are in dollars, and the buttons in the app send us a request instead of opening checkout.
+// country: outside India the prices are in their money (ABROAD in lib/plans.js), and the buttons in the app send us a request instead of opening checkout.
 // Plan picker. In the app, onChoose(plan, seats, period) starts checkout; on the public page, buttons link to sign-up.
 export default function PlanCards({ onChoose, current, minSeats = 2, busy, company, person, business, trial = false, autopay = false, country = 'IN' }) {
   const t = useT();
@@ -79,7 +79,7 @@ export default function PlanCards({ onChoose, current, minSeats = 2, busy, compa
     const look = 'btn btn-lg btn-block ' + (plan.popular ? 'btn-primary' : 'btn-dark');
     if (!onChoose) return <Link href="/signup" className={look}>{t('Start {TRIALDAYS}-day free trial', { TRIALDAYS: TRIAL_DAYS })}</Link>;
     return (
-      <button className={look} disabled={busy} onClick={() => (abroad ? setAsk({ value: `${plan.name} plan, ${count} user${count === 1 ? '' : 's'} (${dollars(quoteAbroad(plan.id, count).total)} every ${PLAN_DAYS} days)`, label: t(count === 1 ? '{name} plan, 1 user' : '{name} plan, {count} users', { name: plan.name, count }) }) : onChoose(plan.id, count, period))}>
+      <button className={look} disabled={busy} onClick={() => (abroad ? setAsk({ value: `${plan.name} plan, ${count} user${count === 1 ? '' : 's'} (${cash(quoteAbroad(plan.id, count, country).total, country)} every ${PLAN_DAYS} days)`, label: t(count === 1 ? '{name} plan, 1 user' : '{name} plan, {count} users', { name: plan.name, count }) }) : onChoose(plan.id, count, period))}>
         {busy === plan.id ? <span className="spinner" /> : <Icon name="bolt" />}{label}
       </button>
     );
@@ -100,18 +100,18 @@ export default function PlanCards({ onChoose, current, minSeats = 2, busy, compa
       <span className={'deal-note' + (on ? ' on' : '')}>{note}</span>
     </div>
   );
-  // Outside India: dollars, the same price for the first 6 users and 10% off for each one after them.
+  // Outside India: the same price for the first 6 users and 10% off for each one after them.
   const abroadCard = (plan, count) => {
-    const q = quoteAbroad(plan.id, count);
+    const q = quoteAbroad(plan.id, count, country);
     return (
       <div key={plan.id} className={'plan' + (plan.popular ? ' popular' : '')}>
         {ribbons(plan)}
         <h3>{plan.name}</h3>
         <p className="tagline">{t.msg(plan.tagline)}</p>
-        <div className="price"><b>{dollars(plan.usd)}</b><small>{t('/ user / {PLANDAYS} days', { PLANDAYS: PLAN_DAYS })}</small></div>
-        <div className="sub">{plan.perUser ? t('{amount} every {PLANDAYS} days for {count} users', { amount: dollars(q.total), PLANDAYS: PLAN_DAYS, count }) : t('1 user · {PLANDAYS} days', { PLANDAYS: PLAN_DAYS })}</div>
+        <div className="price"><b>{cash(q.each, country)}</b><small>{t('/ user / {PLANDAYS} days', { PLANDAYS: PLAN_DAYS })}</small></div>
+        <div className="sub">{plan.perUser ? t('{amount} every {PLANDAYS} days for {count} users', { amount: cash(q.total, country), PLANDAYS: PLAN_DAYS, count }) : t('1 user · {PLANDAYS} days', { PLANDAYS: PLAN_DAYS })}</div>
         {plan.perUser && seatPicker(q.more > 0, q.more > 0
-          ? t('Users after the {after}th pay {amount} each · you save {saved}', { after: BULK_ABROAD.after, amount: dollars(q.eachMore), saved: dollars(q.saved) })
+          ? t('Users after the {after}th pay {amount} each · you save {saved}', { after: BULK_ABROAD.after, amount: cash(q.eachMore, country), saved: cash(q.saved, country) })
           : t('From the {n}th user: {percent}% off each one', { n: BULK_ABROAD.after + 1, percent: BULK_ABROAD.percent }))}
         <Lines items={linesFor(plan.features, true)} />
         {button(plan, count)}
@@ -168,10 +168,10 @@ export default function PlanCards({ onChoose, current, minSeats = 2, busy, compa
           {allFeatures(PLANS.business)}
         </div>
       </div>
-      {abroad && <p className="hint one-business">{t('Prices in US dollars. Every plan starts with {TRIALDAYS} days free, no card needed.', { TRIALDAYS: TRIAL_DAYS })}</p>}
+      {abroad && <p className="hint one-business">{t(pricesIn(country).note, { TRIALDAYS: TRIAL_DAYS })}</p>}
       <p className="hint one-business"><Icon name="lock" size={13} /> {business ? t.rich('Each plan is for one type of business. Yours is for {business}.', { business: <b>{business}</b> }) : t('Each plan is for one type of business, for example only real estate.')} {t('A second business needs its own plan.')}</p>
       <ExpertServices company={company} person={person} country={country} />
-      {features && <FeaturesWindow start={features} abroad={abroad} onClose={() => setFeatures(null)} />}
+      {features && <FeaturesWindow start={features} country={country} onClose={() => setFeatures(null)} />}
       {expert && <ExpertForm service={`${PLANS.business.name} plan`} company={company} person={person} country={country} onClose={() => setExpert(false)} />}
       {ask && <ExpertForm ask={ask} company={company} person={person} country={country} onClose={() => setAsk(null)} />}
     </>

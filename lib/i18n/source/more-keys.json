@@ -665,7 +665,10 @@
    "Direct connection to 99acres, MagicBricks and Housing",
    "WhatsApp, Instagram and other automations",
    "Connection to the other software you use",
-   "Free trial"
+   "Free trial",
+   "Prices in US dollars. Every plan starts with {TRIALDAYS} days free, no card needed.",
+   "Prices in Australian dollars. Every plan starts with {TRIALDAYS} days free, no card needed.",
+   "Prices in British pounds. Every plan starts with {TRIALDAYS} days free, no card needed."
   ],
   "channels": [
    "Phone number ID",

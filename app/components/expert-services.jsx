@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Icon from './icons';
 import { Modal, api, useT } from './ui';
-import { EXPERT_TIMES, PLAN_NAMES, SERVICES, SUPPORT_EMAIL, dollars } from '@/lib/plans';
+import { EXPERT_TIMES, PLAN_NAMES, SERVICES, SUPPORT_EMAIL, cash, pricesIn } from '@/lib/plans';
 import { countryOf, isAbroad } from '@/lib/countries';
 
 const rupees = n => '₹' + n.toLocaleString('en-IN');
@@ -78,7 +78,7 @@ export default function ExpertServices({ company = '', person, country = 'IN' })
         {SERVICES.map(s => (
           <div key={s.id} className="addon-item">
             <h3><span className={`svc-ico ${s.id}`}><Icon name={s.icon} size={20} /></span>{t(s.name)}</h3>
-            <div className="addon-price">{(abroad ? s.usd : s.from) ? <><small>{t('Starts from')}</small><b>{abroad ? dollars(s.usd) : rupees(s.from)}</b> <small className="once">{s.monthly ? t('per month') : t('one-time')}</small></> : <><small>{t('Depends on what you want')}</small><b>{t('Custom quote')}</b></>}</div>
+            <div className="addon-price">{(abroad ? pricesIn(country)[s.id] : s.from) ? <><small>{t('Starts from')}</small><b>{abroad ? cash(pricesIn(country)[s.id], country) : rupees(s.from)}</b> <small className="once">{s.monthly ? t('per month') : t('one-time')}</small></> : <><small>{t('Depends on what you want')}</small><b>{t('Custom quote')}</b></>}</div>
             <p>{t(s.blurb)}</p>
             <button type="button" className="btn btn-block" onClick={() => setService(s.name)}><Icon name="calendar" />{t('Talk to an expert')}</button>
           </div>
