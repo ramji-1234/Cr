@@ -693,6 +693,7 @@
    "API token / Auth token"
   ],
   "audit": [
+   "Signed in",
    "Sign-in refused (account switched off)",
    "Signed out everywhere",
    "Connected Google sign-in",
@@ -836,7 +837,9 @@
    "Loan / subsidy filed",
    "Chose another installer",
    "Roof not suitable",
-   "Cr"
+   "Cr",
+   "lost",
+   "won"
   ],
   "ai": [
    "Showed interest",
@@ -884,8 +887,14 @@
    "Family is part of the decision",
    "Asked about possession or RERA"
   ],
-  "privacy": [],
-  "tickets": [],
+  "privacy": [
+   "Marked by hand",
+   "On the DND list",
+   "{what} {name}?"
+  ],
+  "tickets": [
+   "Open~status"
+  ],
   "portal": [],
   "terms": [
    "property",
@@ -1017,7 +1026,8 @@
    "This account has already changed {kind} {n} times in the last {days} days. Each login works on one phone and one computer. Use your usual {kind2}, or try again from {date}. If you lost your device, contact TAG CRM support.",
    "phone",
    "computer",
-   "the lead’s owner"
+   "the lead’s owner",
+   "{app} on {os}"
   ],
   "screens": [
    "Paid",

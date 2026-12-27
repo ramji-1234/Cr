@@ -163,7 +163,7 @@ export default function Deals() {
                       <DealCard key={d.id} deal={d} dragging={dragId === d.id} draggable={canWork}
                         onDragStart={e => { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'move'; setDragId(d.id); }} onDragEnd={() => { setDragId(null); setOver(null); }} onOpen={() => setEditing(d)} />
                     ))}
-                    {col.deals.length === 0 && <p className="board-empty">{dragId ? t('Drop here') : col.closed ? t('Nothing {closed} lately', { closed: col.closed }) : t('No deals')}</p>}
+                    {col.deals.length === 0 && <p className="board-empty">{dragId ? t('Drop here') : col.closed ? t('Nothing {closed} lately', { closed: t(col.closed) }) : t('No deals')}</p>}
                   </div>
                 </section>
               );

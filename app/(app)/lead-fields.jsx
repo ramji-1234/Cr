@@ -71,7 +71,7 @@ export default function LeadFields({ lead, canEdit, onChange }) {
       ) : (
         <div className="kv">
           {fields.map(f => <div key={f.label}><small>{t(f.label)}</small><span className={details[f.label] ? '' : 'hint'}>{(f.type === 'select' ? t(show(f, details[f.label])) : show(f, details[f.label])) || '—'}</span></div>)}
-          {extra.map(k => <div key={k}><small>{k}</small><span>{details[k]}</span></div>)}
+          {extra.map(k => <div key={k}><small>{k === 'Enquired again' ? t(k) : k}</small><span>{details[k]}</span></div>)}
         </div>
       )}
     </div>
