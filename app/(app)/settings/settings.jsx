@@ -297,7 +297,7 @@ function Alerts() {
   const [s, setS] = useState(null);
   const [morning, setMorning] = useState(true);
   const [perm, setPerm] = useState('unsupported');
-  const [still, setStill] = useState(false);
+  const [still, setStill] = useState(true);
   useEffect(() => {
     setS(voiceSettings());
     setStill(ballIsStill());

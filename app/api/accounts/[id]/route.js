@@ -9,7 +9,7 @@ export const GET = route(async ({ user, params }) => {
   const account = await findAccount(user, params.id);
   if (!account) return fail('Account not found.', 404);
   const { rows: contacts } = await query(
-    `SELECT l.id, l.name, l.phone, l.email, l.status, l.job_title AS "jobTitle", u.name AS "assignedName"
+    `SELECT l.id, l.name, l.phone, l.email, l.status, l.job_title AS "jobTitle", l.dnd, l.consent, u.name AS "assignedName"
        FROM leads l LEFT JOIN users u ON u.id = l.assigned_to
       WHERE l.account_id = $1 AND l.company_id = $2 AND ($3 OR l.assigned_to = ANY($4::uuid[])) ORDER BY l.name`,
     [account.id, user.companyId, seesAll(user), visibleIds(user)]);

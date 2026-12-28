@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon from '../components/icons';
 import BlueBall from '../components/blue-ball';
+import LookSwitch from '../components/look-switch';
 import { BrandMark, CrmWord } from '../components/brand';
 import { SignOutProvider, useSignOut } from '../components/sign-out';
 import { Avatar, I18nProvider, SessionProvider, ToastProvider } from '../components/ui';
@@ -67,6 +68,7 @@ export default function AdminShell({ user, waiting: first, children }) {
           </nav>
           <div className="side-foot">
             <Link href="/" className="btn adm-back"><Icon name="arrow" />Back to my CRM</Link>
+            <LookSwitch />
             <SignOutButton />
             <div className="me"><Avatar name={user.name} size="sm" /><span className="who"><strong>{user.name}</strong><small>{user.platform === 'main' ? 'Main admin' : 'Helper'}</small></span></div>
           </div>

@@ -14,13 +14,13 @@ import ClashNotice from './clash';
 import LeadRealty from './lead-realty';
 import LeadMeetings from './lead-meetings';
 import LeadPrivacy, { ContactBanner, ContactCheck } from './lead-privacy';
+import { ReachButtons, reachable, whatsappLink } from './reach';
 import { contactWarning } from '@/lib/security-rules';
 import { setupOf, typeOf } from '@/lib/industries';
 import { CallBar, DialFromPhone, PhoneLinkGuide, clock, forgetPendingCall, minutesText, pendingCall, useCallWatch, useDesktop } from './dialing';
 import { useInstall } from '../components/pwa';
 import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, startOfToday, useSession, useToast, useT } from '../components/ui';
 import { dateLang } from '@/lib/i18n/languages';
-import { intlNumber } from '@/lib/phone';
 
 const OLD_PILOT_KEY = 'tag.crm.pilot.1';
 const SAMPLE_PHONES = new Set(['+12025550100', '+12025550101', '+12025550102']);
@@ -61,10 +61,6 @@ const drafts = {
   set(id, draft) { const all = this.all(); if (draft) all[id] = draft; else delete all[id]; localStorage.setItem(DRAFTS_KEY, JSON.stringify(all)); },
 };
 
-function whatsappLink(phone) {
-  return `https://wa.me/${intlNumber(phone)}`;
-}
-
 export default function Calling({ view }) {
   const t = useT();
   const STATUSES = useStages();
@@ -84,6 +80,8 @@ export default function Calling({ view }) {
   const [error, setError] = useState('');
   const [order, setOrder] = useState('ai');
   const wanted = useSearchParams().get('lead');
+  const panel = useRef(null);
+  const [go, setGo] = useState(null); // Call or WhatsApp pressed on a row: { id, kind }, carried out by that lead's panel
 
   useEffect(() => { const saved = localStorage.getItem('tag.crm.order'); if (saved) setOrder(saved); }, []);
   function changeOrder(value) { setOrder(value); localStorage.setItem('tag.crm.order', value); }
@@ -140,6 +138,22 @@ export default function Calling({ view }) {
     return c;
   }, [leads]);
 
+  // On a phone the lead opens under the list: go there. On a wide screen: back to its top, if that is out of view.
+  function openLead(id) {
+    setSelectedId(id);
+    setTimeout(() => {
+      const el = panel.current, top = el?.getBoundingClientRect().top, under = el?.previousElementSibling?.getBoundingClientRect().bottom;
+      if (el && (top < 0 || top >= under)) el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }, 60);
+  }
+  function reachRow(e, lead, kind) {
+    const direct = reachable(lead, kind); // the link itself dials, or opens WhatsApp
+    if (!direct) e.preventDefault();
+    if (direct && kind === 'whatsapp') return;
+    setSelectedId(lead.id);
+    setGo({ id: lead.id, kind: direct ? 'started' : kind });
+  }
+
   function changeScope(value) {
     setScope(value);
     localStorage.setItem('tag.crm.scope', value);
@@ -151,7 +165,7 @@ export default function Calling({ view }) {
     const nextId = visible[index + 1]?.id;
     const fresh = await load();
     window.dispatchEvent(new Event('tag:saved'));
-    if (advance && nextId) setSelectedId(nextId);
+    if (advance && nextId) openLead(nextId);
     else if (!fresh.some(l => l.id === lead.id)) setSelectedId(nextId ?? fresh[0]?.id ?? null);
     toast(advance && !nextId ? t('Saved. That was the last lead in this list.') : t('Call saved'));
   }
@@ -237,16 +251,19 @@ export default function Calling({ view }) {
             </div>
             <div className="lead-list">
               {visible.map(l => (
-                <button key={l.id} className={'lead-row' + (l.id === selectedId ? ' on' : '')} onClick={() => setSelectedId(l.id)}>
+                <div key={l.id} className={'lead-row' + (l.id === selectedId ? ' on' : '')}>
+                  <button className="lead-open" aria-current={l.id === selectedId || undefined} onClick={() => openLead(l.id)}>
                   <Avatar name={l.name} />
                   <span className="txt"><strong>{l.name}</strong><small>{(l.dnd || l.consent === 'withdrawn') && <span className="dnd-tag first" title={l.dnd ? t('On DND') : t('Asked not to be contacted')}>{l.dnd ? t('DND') : 'STOP'}</span>}{l.phone}{admin && effectiveScope === 'all' ? ' · ' + (l.assignedName || t('Unassigned')) : ''}</small>
-                    {l.tags?.length > 0 && <span className="row-tags">{l.tags.slice(0, 2).map(t => <TagChip key={t} tag={t} />)}{l.tags.length > 2 && <em>+{l.tags.length - 2}</em>}</span>}</span>
-                  <span className="right">
-                    <span className="right-top">{l.ai && <Score value={l.ai.score} title={t.msg(l.ai.reason)} />}<StatusPill status={l.status} /></span>
-                    {l.chance != null && <ChancePill value={l.chance} />}
-                    {l.nextCallAt && <span className="when">{relativeTime(l.nextCallAt)}</span>}
-                  </span>
-                </button>
+                    {l.tags?.length > 0 && <span className="row-tags">{l.tags.slice(0, 2).map(t => <TagChip key={t} tag={t} />)}{l.tags.length > 2 && <em>+{l.tags.length - 2}</em>}</span>}
+                    <span className="lead-more">
+                      {l.ai && <Score value={l.ai.score} title={t.msg(l.ai.reason)} />}<StatusPill status={l.status} />
+                      {l.chance != null && <ChancePill value={l.chance} />}
+                      {l.nextCallAt && <span className="when">{relativeTime(l.nextCallAt)}</span>}
+                    </span></span>
+                  </button>
+                  <ReachButtons lead={l} onCall={e => reachRow(e, l, 'call')} onWhatsApp={e => reachRow(e, l, 'whatsapp')} />
+                </div>
               ))}
               {!visible.length && <p className="hint" style={{ padding: 16 }}>{t('No leads match this search.')}</p>}
             </div>
@@ -254,7 +271,8 @@ export default function Calling({ view }) {
           </section>
 
           {selected
-            ? <LeadPanel key={selected.id} lead={selected} team={team} canWork={canWork} onSaved={afterSave} knownTags={knownTags} resume={resume?.leadId === selected.id ? resume : null} onResumed={() => setResume(null)}
+            ? <LeadPanel key={selected.id} lead={selected} team={team} canWork={canWork} onSaved={afterSave} knownTags={knownTags} resume={resume?.leadId === selected.id ? resume : null} onResumed={() => setResume(null)} at={panel}
+                go={go?.id === selected.id ? go : null} onGone={() => setGo(null)}
                 onReassigned={lead => setLeads(ls => ls.map(x => (x.id === lead.id ? { ...x, ...lead } : x)))} />
             : <div className="card"><Empty icon="search" title={t('Pick a lead')}>{t('Choose someone from the list to start calling.')}</Empty></div>}
         </div>
@@ -297,7 +315,7 @@ function Stat({ icon, tone, value, label }) {
   );
 }
 
-function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resume, onResumed }) {
+function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resume, onResumed, go, onGone, at: here }) {
   const t = useT();
   const STATUSES = useStages();
   const user = useSession();
@@ -340,6 +358,7 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
   useEffect(() => {
     if (!resume) return;
     forgetPendingCall(); onResumed?.();
+    if (resume.seconds) { setDuration(resume.seconds); if (canWork) setAfterCall(resume.seconds); return; } // timed on another screen
     if (canWork) { setResumedMinutes(Math.max(1, Math.round((Date.now() - resume.start) / 6e4))); setAfterCall(0); }
   }, [resume]); // eslint-disable-line react-hooks/exhaustive-deps
   const messaging = useMessaging();
@@ -368,13 +387,26 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
     const win = window.open('', '_blank');
     try { const p = await getPhone(); win.location = whatsappLink(p); } catch (err) { win?.close(); toast(err.message, true); }
   }
-  function checkedGo() {
-    const kind = check;
-    setCheckedFor(lead.id); setCheck(null);
+  function reachNow(kind) {
     if (kind === 'call') getPhone().then(p => { watch.start(callMeta); window.location.href = 'tel:' + p; }).catch(err => toast(err.message, true));
     else if (kind === 'whatsapp') { const win = window.open('', '_blank'); getPhone().then(p => { win.location = whatsappLink(p); }).catch(err => { win?.close(); toast(err.message, true); }); }
     else if (kind === 'cloud') cloudCall(true);
   }
+  function checkedGo() {
+    const kind = check;
+    setCheckedFor(lead.id); setCheck(null);
+    reachNow(kind);
+  }
+  // Call or WhatsApp was pressed on this lead's row in the list: the same steps as with the buttons here.
+  const gone = useRef(null);
+  useEffect(() => {
+    if (!go || gone.current === go) return;
+    gone.current = go;
+    onGone();
+    if (go.kind === 'started') watch.start(callMeta); // the row's own link is dialling
+    else if (needsCheck(go.kind)) setCheck(go.kind);
+    else reachNow(go.kind);
+  }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cloudBusy, setCloudBusy] = useState(false);
   async function cloudCall(checked = false) {
     if (checked !== true && needsCheck('call')) { setCheck('cloud'); return; }
@@ -439,7 +471,7 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
   const firstName = lead.name.split(' ')[0];
 
   return (
-    <section className="card rise" aria-label={t('Lead {name}', { name: lead.name })}>
+    <section className="card rise lead-panel" ref={here} aria-label={t('Lead {name}', { name: lead.name })}>
       <div className="lead-hero">
         <Avatar name={lead.name} size="lg" />
         <div className="grow">
@@ -468,8 +500,8 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
         <a className="btn btn-call btn-lg" href={'tel:' + (realPhone ?? '')} onClick={callNow}>
           <Icon name="phone" />{t('Call {firstName}', { firstName })}
         </a>
-        {messaging?.status?.telephony && <button className="btn btn-lg" disabled={!canWork || cloudBusy} onClick={() => cloudCall()} title={t('Rings your phone, then connects the lead. Recorded.')}><Icon name="phone" />{cloudBusy ? t('Calling…') : t(messaging.status.telephony === 'twilio' ? 'Call via Twilio' : 'Call via Exotel')}</button>}
         <a className="btn btn-wa btn-lg" href={realPhone ? whatsappLink(realPhone) : '#'} target="_blank" rel="noopener noreferrer" onClick={whatsappNow}><Icon name="whatsapp" />WhatsApp</a>
+        {messaging?.status?.telephony && <button className="btn btn-lg" disabled={!canWork || cloudBusy} onClick={() => cloudCall()} title={t('Rings your phone, then connects the lead. Recorded.')}><Icon name="phone" />{cloudBusy ? t('Calling…') : t(messaging.status.telephony === 'twilio' ? 'Call via Twilio' : 'Call via Exotel')}</button>}
         <button className="btn btn-lg" disabled={!canWork} onClick={() => setSending(true)}><Icon name={setupOf(user).terms.places ? "building" : "file"} />{setupOf(user).terms.places ? t('Send brochure') : t('Send {item}', { item: t(setupOf(user).terms.item) })}</button>
         {desktop && <button className="btn btn-lg" onClick={() => getPhone().then(() => { setQr(true); watch.start(callMeta); }).catch(err => toast(err.message, true))}><Icon name="qr" />{t('Scan to dial')}</button>}
         <button className="btn btn-lg" onClick={() => getPhone().then(p => navigator.clipboard?.writeText(p).then(() => toast(t('Number copied')), () => toast(t('This browser didn’t allow copying. Use Call or WhatsApp instead.'), true))).catch(err => toast(err.message, true))}><Icon name="copy" />{t('Copy')}</button>
@@ -511,17 +543,7 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
         </Modal>
       )}
 
-      <LeadLabels lead={lead} known={knownTags} canEdit={canWork} onChange={onReassigned} />
-
-      <Copilot lead={lead} canWork={canWork} notes={notes} getPhone={getPhone}
-        onTidy={r => { setNotes(r.summary); if (r.status) setStatus(r.status); if (r.nextCallAt) pickWhen(toInput(r.nextCallAt)); }} />
-
-      <LeadFields lead={lead} canEdit={canWork} onChange={onReassigned} />
-      <LeadDeals lead={lead} canWork={canWork} onLeadChanged={() => window.dispatchEvent(new Event('tag:changed'))} />
-      <LeadTasks lead={lead} canWork={canWork} team={team} />
-      {setupOf(user).industry === 'real_estate' ? <LeadRealty lead={lead} canWork={canWork} team={team} /> : <LeadMeetings lead={lead} canWork={canWork} team={team} />}
-      <LeadPrivacy lead={lead} canWork={canWork} onChange={onReassigned} />
-
+      {/* What is needed on every call comes first: how it went, what they said, when to call again, save. The rest follows. */}
       <div className="section">
         <div className="section-title">{t('How did the call go?')}</div>
         <div className="outcomes" role="radiogroup" aria-label={t('Call outcome')}>
@@ -571,6 +593,17 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
         <span className="grow" />
         <span className="hint"><kbd>Ctrl</kbd> {t.rich('+ {b} saves & moves on', { b: <kbd>Enter</kbd> })}</span>
       </div>
+
+      <LeadLabels lead={lead} known={knownTags} canEdit={canWork} onChange={onReassigned} />
+
+      <Copilot lead={lead} canWork={canWork} notes={notes} getPhone={getPhone}
+        onTidy={r => { setNotes(r.summary); if (r.status) setStatus(r.status); if (r.nextCallAt) pickWhen(toInput(r.nextCallAt)); }} />
+
+      <LeadFields lead={lead} canEdit={canWork} onChange={onReassigned} />
+      <LeadDeals lead={lead} canWork={canWork} onLeadChanged={() => window.dispatchEvent(new Event('tag:changed'))} />
+      <LeadTasks lead={lead} canWork={canWork} team={team} />
+      {setupOf(user).industry === 'real_estate' ? <LeadRealty lead={lead} canWork={canWork} team={team} /> : <LeadMeetings lead={lead} canWork={canWork} team={team} />}
+      <LeadPrivacy lead={lead} canWork={canWork} onChange={onReassigned} />
 
       <LeadMessages lead={lead} canWork={canWork} />
 

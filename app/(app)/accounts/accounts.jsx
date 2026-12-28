@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Icon from '../../components/icons';
 import { Avatar, Empty, Modal, StatusPill, api, isAdmin, useSession, useToast, useT } from '../../components/ui';
 import { dealSetupOf, money } from '@/lib/deals';
+import { ReachButtons, useReach } from '../reach';
 import { DealEditor, DealStatus, dateText, forgetPickers } from '../deal-editor';
 
 // The companies you sell to. Each has its contact people (leads) and its deals.
@@ -118,6 +119,7 @@ function AccountView({ id, onClose, onChanged }) {
   const [mode, setMode] = useState(null); // 'edit' | 'delete' | deal object
   const load = useCallback(() => api(`/api/accounts/${id}`).then(setData).catch(e => { toast(e.message, true); onClose(); }), [id, toast]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+  const reach = useReach();
   if (!data) return null;
   const { account: a, contacts, deals } = data;
   const open = deals.filter(d => d.status === 'open'), won = deals.filter(d => d.status === 'won');
@@ -138,7 +140,7 @@ function AccountView({ id, onClose, onChanged }) {
     <Modal title={a.name} onClose={onClose} wide>
       <div className="account-meta">
         {a.city && <span><Icon name="pin" size={13} />{a.city}</span>}
-        {a.phone && <a href={`tel:${a.phone}`}><Icon name="phone" size={13} />{a.phone}</a>}
+        {a.phone && <span className="phone-cell"><a href={`tel:${a.phone}`}><Icon name="phone" size={13} />{a.phone}</a><ReachButtons small lead={a} /></span>}
         {a.website && <a href={siteUrl(a.website)} target="_blank" rel="noreferrer noopener"><Icon name="globe" size={13} />{a.website}</a>}
         <span className="grow" />
         {canWork && <button className="btn btn-sm" onClick={() => setMode('edit')}><Icon name="edit" />{t('Edit')}</button>}
@@ -159,6 +161,7 @@ function AccountView({ id, onClose, onChanged }) {
               <Avatar name={c.name} size="sm" />
               <span className="grow"><Link href={`/?lead=${c.id}`}>{c.name}</Link><small>{[c.jobTitle, c.phone, admin && c.assignedName].filter(Boolean).join(' · ')}</small></span>
               <StatusPill status={c.status} />
+              {reach.buttons(c)}
             </li>
           ))}
         </ul>
@@ -177,6 +180,7 @@ function AccountView({ id, onClose, onChanged }) {
           ))}
         </ul>
       )}
+      {reach.more}
       <div className="row"><button className="btn" onClick={onClose}>{t('Close')}</button></div>
     </Modal>
   );

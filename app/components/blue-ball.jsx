@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 
 // The blue particle ball from the marketing website (TAG-CRM-front/components/particles.js), slimmed down for a
 // work app: fewer points, at most 30 frames a second, slower when nobody is moving the mouse, and stopped when it
-// is off screen, the tab is hidden, the device asks for less motion, or the person switched it off (Settings).
+// is off screen, the tab is hidden or the device asks for less motion. The silk behind the page is plain, so the ball only
+// shows for people who switch it on (Settings).
 const KEY = 'tag.ball.still';
-export const ballIsStill = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
+export const ballIsStill = () => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } };
 export function setBallStill(still) {
   try { localStorage.setItem(KEY, still ? '1' : '0'); } catch { /* private window: lasts until reload */ }
   window.dispatchEvent(new CustomEvent('tag:ball', { detail: still }));
@@ -51,16 +52,20 @@ function glowSheet() {
 
 // points: how many dots. follow: sits behind the page's header, wherever that is.
 // chart: the ball turns into a growth chart for a few seconds when the page opens, then back.
-export default function BlueBall({ className = '', points: wanted = 3400, follow = false, chart = false }) {
-  const box = useRef(null), canvas = useRef(null);
-  const state = useRef({ showChartUntil: 0 });
-  const [still, setStill] = useState(false);
+export default function BlueBall(props) {
+  const [still, setStill] = useState(true);
   useEffect(() => {
     setStill(ballIsStill());
     const changed = e => setStill(e.detail);
     window.addEventListener('tag:ball', changed);
     return () => window.removeEventListener('tag:ball', changed);
   }, []);
+  return still ? null : <Ball {...props} />;
+}
+
+function Ball({ className = '', points: wanted = 3400, follow = false, chart = false }) {
+  const box = useRef(null), canvas = useRef(null);
+  const state = useRef({ showChartUntil: 0 });
   useEffect(() => { state.current.showChartUntil = chart ? performance.now() + 5200 : 0; state.current.wake?.(); }, [chart]);
 
   useEffect(() => {
@@ -68,7 +73,7 @@ export default function BlueBall({ className = '', points: wanted = 3400, follow
     if (!ctx) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const list = makePoints(innerWidth < 730 ? floor(wanted * 0.6) : wanted), sheet = glowSheet();
-    let playing = !reduce.matches && !still, visible = true, frame = 0, last = 0, time = 0, placedAt = 0, movedAt = 0;
+    let playing = !reduce.matches, visible = true, frame = 0, last = 0, time = 0, placedAt = 0, movedAt = 0;
     let form = 0, pointer = null, strength = 0, fx = 0, fy = 0, dx = 0, dy = 0;
 
     const size = () => {
@@ -154,7 +159,7 @@ export default function BlueBall({ className = '', points: wanted = 3400, follow
     window.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; pointer = { x: e.clientX, y: e.clientY }; movedAt = performance.now(); }, on);
     document.documentElement.addEventListener('pointerleave', () => { pointer = null; }, on);
     document.addEventListener('visibilitychange', request, on);
-    reduce.addEventListener('change', () => { playing = !reduce.matches && !still; request(); }, on);
+    reduce.addEventListener('change', () => { playing = !reduce.matches; request(); }, on);
     const seen = new IntersectionObserver(([e]) => { visible = e.isIntersecting; request(); });
     seen.observe(el);
     const resized = new ResizeObserver(() => { placedAt = 0; request(); });
@@ -165,7 +170,7 @@ export default function BlueBall({ className = '', points: wanted = 3400, follow
     // A ball that stands still isn't drawn again and again, so its place is checked once a second instead.
     const check = setInterval(() => { if (!playing && visible && !document.hidden) place(performance.now()); }, 1000);
     return () => { events.abort(); clearInterval(check); seen.disconnect(); resized.disconnect(); cancelAnimationFrame(frame); visible = false; uncover(); };
-  }, [wanted, follow, still]);
+  }, [wanted, follow]);
 
   return <div ref={box} className={'ball ' + className} aria-hidden="true"><canvas ref={canvas} /></div>;
 }

@@ -35,6 +35,8 @@ export function pendingCall() {
   return null;
 }
 export const forgetPendingCall = () => remember(null);
+// A call timed on another screen (reach.jsx): the lead's screen picks it up, with its length in seconds.
+export const keepCall = meta => remember(meta);
 
 // Watches a call started from the CRM. While the call is on, the page is hidden (phone) or
 // another window has focus (laptop); when the person comes back, onReturn(seconds) runs.

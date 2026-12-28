@@ -12,6 +12,7 @@ import { setupOf } from '@/lib/industries';
 import Assistant from './assistant';
 import { CHAT_BOT } from '@/lib/features';
 import BlueBall from './blue-ball';
+import LookSwitch from './look-switch';
 import { SignOutProvider, useSignOut } from './sign-out';
 import { TwoFactorGate } from '../(app)/settings/security';
 import { isAbroad } from '@/lib/countries';
@@ -107,6 +108,9 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
   const [shownFor, setShownFor] = useState(undefined);
   if (shownFor !== here) { setShownFor(here); setSection(here); }
 
+  // The four pages used all day, also in the floating bar at the bottom of a phone.
+  const daily = links.slice(0, 4), dailyAt = daily.findIndex(l => l.on);
+
   const trialPercent = access.plan === 'trial' ? Math.max(4, Math.min(100, (access.daysLeft / TRIAL_DAYS) * 100)) : 100;
 
   return (
@@ -154,6 +158,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
                   <Link href="/billing" className="btn btn-primary">{t(access.notStarted ? 'Start free trial' : access.autopay ? 'Manage plan' : access.plan === 'trial' || !access.active ? 'Choose a plan' : 'Manage plan')}</Link>
                 </div>
               )}
+              <LookSwitch label={t('Night look')} />
               <SideSignOut />
               <div className="me">
                 <Avatar name={user.name} size="sm" />
@@ -189,6 +194,9 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
             {user.mustSetup2fa ? <TwoFactorGate /> : children}
           </main>
         </div>
+        <nav className="dock" aria-label={t('Calling')} data-none={dailyAt < 0 || undefined} style={{ '--n': daily.length, '--at': Math.max(0, dailyAt) }}>
+          {daily.map(l => <Link key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}><Icon name={l.icon} /><span>{l.label}</span></Link>)}
+        </nav>
         {!user.mustSetup2fa && <Assistant />}
       </SignOutProvider>
       </ToastProvider>

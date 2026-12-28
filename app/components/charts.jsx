@@ -1,13 +1,13 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/app/components/ui';
 import { dateLang } from '@/lib/i18n/languages';
 
 // Small hand-drawn SVG charts (no chart library), sized to their card.
 // Colours were checked for colour-blind readers; every chart also has a table view on the page.
-// Sapphire, orange, lagoon, violet, coral: in this order they were checked for colour-blind readers, and against the
-// soft white page (app/soft.css).
-export const SERIES = { blue: '#205fca', orange: '#c65c17', teal: '#0a8791', violet: '#7546c4', red: '#c2374c' };
+// Blue, orange, teal, violet, red: in this order they were checked for colour-blind readers, against the white cards and
+// against the black ones. The colours themselves are in app/soft.css (--c-…, and --h1 to --h7 for the heatmap).
+export const SERIES = { blue: 'var(--c-blue)', orange: 'var(--c-orange)', teal: 'var(--c-teal)', violet: 'var(--c-violet)', red: 'var(--c-red)', other: 'var(--c-other)' };
 
 function useWidth(fallback = 600) {
   const ref = useRef(null);
@@ -44,11 +44,6 @@ function barPath(x, w, yBase, yVal) {
   return `M${x},${yBase}V${yVal - r}Q${x},${yVal} ${x + r},${yVal}H${x + w - r}Q${x + w},${yVal} ${x + w},${yVal - r}V${yBase}Z`;
 }
 
-// Light on a coloured bar, so it looks like a glass tube. The colour itself stays the checked one.
-const Gloss = ({ id }) => (
-  <defs><linearGradient id={id}><stop offset="0" stopColor="#fff" stopOpacity=".12" /><stop offset=".22" stopColor="#fff" stopOpacity=".5" /><stop offset=".48" stopColor="#fff" stopOpacity=".06" /><stop offset="1" stopColor="#000a3c" stopOpacity=".2" /></linearGradient></defs>
-);
-
 const monthShort = key => new Date(key + '-01T00:00').toLocaleDateString(dateLang(), { month: 'short' });
 const monthLong = key => new Date(key + '-01T00:00').toLocaleDateString(dateLang(), { month: 'long', year: 'numeric' });
 
@@ -59,7 +54,6 @@ const monthLong = key => new Date(key + '-01T00:00').toLocaleDateString(dateLang
 export function BarChart({ data, series, format, signed = false, height = 230, label, selected, onPick, least = 0, keyOf = d => d.month, labelOf = d => monthShort(d.month), titleOf = d => monthLong(d.month) }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
-  const gloss = useId();
   const pad = { l: 58, r: 8, t: 10, b: 26 };
   const values = data.flatMap(d => series.map(s => d[s.key] || 0));
   const ticks = ticksFor(signed ? Math.min(0, ...values) : 0, Math.max(least, ...values));
@@ -83,7 +77,6 @@ export function BarChart({ data, series, format, signed = false, height = 230, l
       )}
       <div className="chart-plot" onMouseLeave={() => setHover(null)}>
         <svg width={width} height={height} role="img" aria-label={label}>
-          <Gloss id={gloss} />
           {ticks.map(t => (
             <g key={t}>
               <line x1={pad.l} x2={width - pad.r} y1={y(t)} y2={y(t)} className={t === 0 ? 'chart-zero' : 'chart-gridline'} />
@@ -99,7 +92,7 @@ export function BarChart({ data, series, format, signed = false, height = 230, l
                   const v = d[s.key] || 0;
                   const color = v < 0 && s.negColor ? s.negColor : s.color;
                   const shape = barPath(x0 + (band - groupW) / 2 + j * (barW + 2), barW, y(0), y(v));
-                  return shape && <g key={s.key}><path d={shape} fill={color} /><path d={shape} fill={`url(#${gloss})`} /></g>;
+                  return shape && <path key={s.key} d={shape} fill={color} />;
                 })}
                 {i % every === (data.length - 1) % every && (
                   <text x={x0 + band / 2} y={height - 8} textAnchor="middle" className={'chart-axis' + (selected === keyOf(d) ? ' on' : '')}>{labelOf(d)}</text>
@@ -158,7 +151,7 @@ export function LineChart({ data, series, format, height = 250, label, labelOf, 
           {data.map((d, i) => (i % every === (data.length - 1) % every ? <text key={i} x={x(i)} y={height - 8} textAnchor={i === data.length - 1 && data.length > 1 ? 'end' : 'middle'} className="chart-axis">{labelOf(d)}</text> : null))}
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + plotH} className="chart-cross" />}
           {series.map(s => <path key={s.key} d={path(s)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
-          {series.map(s => (hover !== null ? [hover] : data.length === 1 ? [0] : []).map(i => <circle key={s.key + i} cx={x(i)} cy={y(data[i][s.key] || 0)} r="4.5" fill={s.color} stroke="var(--soft)" strokeWidth="2" />))}
+          {series.map(s => (hover !== null ? [hover] : data.length === 1 ? [0] : []).map(i => <circle key={s.key + i} cx={x(i)} cy={y(data[i][s.key] || 0)} r="4.5" fill={s.color} stroke="var(--pane)" strokeWidth="2" />))}
         </svg>
         {tip && (
           <div className="chart-tip" style={{ left: Math.min(Math.max(x(hover), 90), width - 90) }}>
@@ -198,7 +191,7 @@ export function Donut({ rows, format, centre, label }) {
     const inUse = new Set([...kept.current].filter(([n]) => names.has(n)).map(([, c]) => c));
     kept.current.set(r.label, SLICES.find(c => !inUse.has(c)));
   }
-  const parts = [...shownRows.map(r => ({ ...r, color: kept.current.get(r.label) })), ...(rest ? [{ label: t('Other'), value: rest, color: '#8b857d' }] : [])];
+  const parts = [...shownRows.map(r => ({ ...r, color: kept.current.get(r.label) })), ...(rest ? [{ label: t('Other'), value: rest, color: SERIES.other }] : [])];
   const total = parts.reduce((a, p) => a + p.value, 0);
   const R = 62, C = 2 * Math.PI * R;
   let start = 0;
@@ -212,7 +205,6 @@ export function Donut({ rows, format, centre, label }) {
           return <circle key={p.label} cx="80" cy="80" r={R} fill="none" stroke={p.color} strokeWidth={hover === i ? 26 : 22} strokeDasharray={`${Math.max(1, len - (parts.length > 1 ? 2 : 0))} ${C}`} strokeDashoffset={-from}
             transform="rotate(-90 80 80)" onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} />;
         })}
-        <g fill="none" pointerEvents="none"><circle cx="80" cy="80" r={R + 5} stroke="#fff" strokeOpacity=".34" strokeWidth="5" /><circle cx="80" cy="80" r={R - 8} stroke="#000a3c" strokeOpacity=".16" strokeWidth="6" /></g>
         <text x="80" y="78" textAnchor="middle" className="donut-n">{shown ? Math.round((shown.value / total) * 100) + '%' : format(total)}</text>
         <text x="80" y="96" textAnchor="middle" className="donut-l">{shown ? (shown.label.length > 15 ? shown.label.slice(0, 14) + '…' : shown.label) : centre}</text>
       </svg>
@@ -223,8 +215,8 @@ export function Donut({ rows, format, centre, label }) {
   );
 }
 
-// Weekday by hour. value(cell) is 0–1 for the shade; text(cell) is written in the tooltip. One hue, light to dark.
-const HEAT = ['#d3dbea', '#b7c9ec', '#8fb0ec', '#628fe6', '#3a6fdb', '#1f55c0', '#153c8c'];
+// Weekday by hour. value(cell) is 0–1 for the shade; text(cell) is written in the tooltip. One hue: the more, the further from the card behind it.
+const HEAT = [1, 2, 3, 4, 5, 6, 7].map(n => `var(--h${n})`);
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const hourShort = h => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`;
 export function Heatmap({ cells, value, text, label, low, high, none }) {

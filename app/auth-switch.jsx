@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import AuthForm from './auth-form';
 
-// Sign in and sign up on one card: the switch at the top slides between them without loading a new page.
+// Sign in and sign up on one card: the link under it changes between them without loading a new page.
 // pages: { login, signup }, each with what AuthForm needs (app/auth-pages.jsx). start: the page that was opened.
 export default function AuthSwitch({ start, pages, ...shared }) {
   const path = usePathname().slice(1);

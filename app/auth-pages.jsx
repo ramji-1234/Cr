@@ -7,6 +7,7 @@ import { autopayOn } from '@/lib/cashfree';
 import { INDUSTRIES } from '@/lib/industries';
 import { PLAN_NAMES } from '@/lib/plans';
 import { isCountry } from '@/lib/countries';
+import { lookAsked } from '@/lib/look';
 import AuthSwitch from './auth-switch';
 
 // Why "Continue with Google" sent them back here.
@@ -20,10 +21,12 @@ const GOOGLE = {
 // /login and /signup: both forms come along, so switching between them is instant. start: 'login' or 'signup'.
 // The marketing website links to /signup?industry=real_estate&lang=hi, so the business type and language are already chosen.
 // &country=US does the same for the country, which is never asked (visitorCountry in lib/countries.js).
+// &look=night: the look of the website, kept from here on (lib/look.js).
 // ?to=admin: go on to the admin panel after signing in.
 export async function authPages(start, asked) {
   const after = asked?.to === 'admin' ? '/admin' : '/';
-  if (await currentUser()) redirect(after);
+  const look = lookAsked(asked?.look);
+  if (await currentUser()) redirect(after + (look ? '?look=' + look : ''));
   const reset = asked?.reset === '1';
   const lang = await pageLang(null, asked?.lang);
   const industry = Object.hasOwn(INDUSTRIES, asked?.industry ?? '') ? asked.industry : undefined;

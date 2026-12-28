@@ -44,7 +44,7 @@ export default function Active({ start }) {
             <div className="an-grid">
               <Panel icon="chart" title="Last 30 days" hint="Press a day to open it." table={{ head: ['Day', 'Active', 'Not active'], rows: [...d.series].reverse().map(x => [long(x.day), n(x.active), n(x.away)]) }}>
                 <BarChart data={d.series} least={4} format={n} label="People active and not active each day" selected={d.day} onPick={x => go(x.day)} keyOf={x => x.day} labelOf={x => short(x.day)} titleOf={x => long(x.day)}
-                  series={[{ key: 'active', label: 'Active', color: SERIES.blue }, { key: 'away', label: 'Not active', color: '#8494b2' }]} />
+                  series={[{ key: 'active', label: 'Active', color: SERIES.blue }, { key: 'away', label: 'Not active', color: SERIES.other }]} />
               </Panel>
               <Panel icon="clock" title="Hours of the day" hint={`People using it in each hour, ${is ? 'today' : short(d.day)}.`} empty={!d.active.length && 'Nobody was active on this day.'} table={{ head: ['Hour', 'People'], rows: d.hours.filter(h => h.people).map(h => [`${hour(h.hour)} to ${hour((h.hour + 1) % 24)}`, n(h.people)]) }}>
                 <BarChart data={d.hours.slice(d.hours.some(h => h.hour < 6 && h.people) ? 0 : 6)} least={4} format={n} label="People by hour" keyOf={x => x.hour} labelOf={x => hour(x.hour).replace(' ', '')} titleOf={x => `${hour(x.hour)} to ${hour((x.hour + 1) % 24)}`} series={[{ key: 'people', label: 'People', color: SERIES.blue }]} />

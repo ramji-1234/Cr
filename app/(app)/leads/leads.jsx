@@ -6,6 +6,7 @@ import Icon from '../../components/icons';
 import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relativeTime, useSession, useToast, useT } from '../../components/ui';
 import { sourcesHere, TagChip, showSource, sourceText } from '../lead-tags';
 import { Duplicates, MergeDialog } from './merge';
+import { useReach } from '../reach';
 import { setupOf } from '@/lib/industries';
 import { dateLang } from '@/lib/i18n/languages';
 import { intlNumber } from '@/lib/phone';
@@ -63,6 +64,7 @@ export default function Leads() {
   const [picked, setPicked] = useState(new Set());
   const [dialog, setDialog] = useState(null); // { kind }
   const [showDupes, setShowDupes] = useState(false);
+  const reach = useReach();
 
   const load = useCallback(async () => {
     try { const d = await api('/api/leads?scope=all'); setLeads(d.leads); setError(''); }
@@ -207,7 +209,7 @@ export default function Leads() {
                   <th className="check"><input type="checkbox" checked={allPicked} onChange={toggleAll} aria-label={t('Select all shown leads')} /></th>
                   <th>{t('Name')}</th><th>{t('Phone')}</th><th>{t('Stage')}</th><th>{t('Chance')}</th><th className="hide-sm">{t('Source')}</th><th>{t('Tags')}</th>{fieldCols.map(f => <th key={f.label} className="hide-sm">{t(f.label)}</th>)}
                   {admin && <th className="hide-sm">{t('Assigned')}</th>}
-                  <th>{t('Callback')}</th><th className="hide-sm num">{t('Calls')}</th><th className="hide-sm">{t('Added')}</th>
+                  <th>{t('Callback')}</th><th className="hide-sm num">{t('Calls')}</th><th className="hide-sm">{t('Added')}</th><th className="reach-cell">{t('Contact')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -225,6 +227,7 @@ export default function Leads() {
                     <td className="nowrap">{l.nextCallAt ? <span className={new Date(l.nextCallAt) < new Date() ? 'due-late' : ''}>{relativeTime(l.nextCallAt)}</span> : <span className="hint">—</span>}</td>
                     <td className="hide-sm num">{l.calls || 0}</td>
                     <td className="hide-sm nowrap hint">{new Date(l.createdAt).toLocaleDateString(dateLang(), { day: 'numeric', month: 'short' })}</td>
+                    <td className="reach-cell">{reach.buttons(l)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -238,6 +241,7 @@ export default function Leads() {
         </div>
       </div>
 
+      {reach.more}
       {dialog?.kind === 'status' && <StatusDialog count={picked.size} onClose={() => setDialog(null)} onPick={s => bulk('status', s, t('Moved to {s}', { s: t(s) }))} />}
       {dialog?.kind === 'addTag' && <TextDialog title={t('Add a tag to {size} leads', { size: picked.size })} label={t('Tag')} list={tags} placeholder={t('e.g. Hot, NRI, Diwali offer')} max={30}
         button={t('Add tag')} onClose={() => setDialog(null)} onSave={v => bulk('addTag', v, t('Tag “{v}” added', { v }))} />}

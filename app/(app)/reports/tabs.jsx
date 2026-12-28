@@ -6,6 +6,7 @@ import { Avatar, Empty, api, relativeTime, useSession, useT } from '../../compon
 import { BarChart, SERIES } from '../../components/charts';
 import { money } from '@/lib/deals';
 import { Tile } from './reports';
+import { useReach } from '../reach';
 import { sourceText } from '../lead-tags';
 import { dateLang } from '@/lib/i18n/languages';
 import { countText, moneySign } from '@/lib/countries';
@@ -167,6 +168,7 @@ export function CallsTab({ range, setRange, person, who }) {
 export function LeadsTab({ range, setRange, person, who }) {
   const t = useT();
   const { data, error } = useReport('leads', range, person);
+  const reach = useReach();
   const s = data?.summary;
   const download = () => excel(fileName('leads', range, who), {
     Funnel: [...data.funnel.map(f => ({ Stage: f.name, 'Leads that got this far': f.reached, '% of leads': f.ofAll, '% of the step before': f.fromPrevious ?? '' })),
@@ -226,9 +228,10 @@ export function LeadsTab({ range, setRange, person, who }) {
           <Card icon="alert" title={t('Never called')} hint={t('Oldest open leads nobody has called yet. Tap to open.')}>
             {data.untouched.length === 0 ? <Empty icon="check" title={t('Every open lead has been called')}>{t('Nice work.')}</Empty> : (
               <ul className="report-list">{data.untouched.map(l => (
-                <li key={l.id}><Link className="grow untouched-link" href={`/?lead=${l.id}`}><strong>{l.name}</strong><small>{[l.phone, l.source && sourceText(t, l.source), l.assignedName ?? t('Unassigned'), t('added {time}', { time: relativeTime(l.createdAt) })].filter(Boolean).join(' · ')}</small></Link><Icon name="arrow" size={16} /></li>
+                <li key={l.id}><Link className="grow untouched-link" href={`/?lead=${l.id}`}><strong>{l.name}</strong><small>{[l.phone, l.source && sourceText(t, l.source), l.assignedName ?? t('Unassigned'), t('added {time}', { time: relativeTime(l.createdAt) })].filter(Boolean).join(' · ')}</small></Link>{reach.buttons(l)}<Icon name="arrow" size={16} /></li>
               ))}</ul>
             )}
+            {reach.more}
           </Card>
         </div>
       )}</Loading>

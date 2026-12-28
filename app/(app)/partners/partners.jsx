@@ -6,6 +6,7 @@ import { Avatar, Empty, Modal, api, isAdmin, leadsOthers, useSession, useToast, 
 import { Tile } from '../reports/reports';
 import { money } from '@/lib/deals';
 import { dateText } from '../deal-editor';
+import { ReachButtons } from '../reach';
 
 // Channel partners (brokers): who brought which leads, what sold, and the commission owed and paid.
 export default function Partners() {
@@ -70,7 +71,7 @@ function PartnerView({ partner, admin, onEdit, onClose, onChanged }) {
   }
   return (
     <Modal wide title={partner.name} onClose={onClose}>
-      <p className="hint">{[partner.firm, partner.phone, partner.email, partner.rera && t('RERA {rera}', { rera: partner.rera }), t('{commissionPct}% commission', { commissionPct: partner.commissionPct })].filter(Boolean).join(' · ')}</p>
+      <div className="with-reach"><p className="hint">{[partner.firm, partner.phone, partner.email, partner.rera && t('RERA {rera}', { rera: partner.rera }), t('{commissionPct}% commission', { commissionPct: partner.commissionPct })].filter(Boolean).join(' · ')}</p>{partner.phone && <ReachButtons small lead={partner} />}</div>
       {partner.notes && <p>{partner.notes}</p>}
       {bookings === null ? <span className="spinner" style={{ color: 'var(--brand)' }} /> : bookings.length === 0 ? <p className="hint">{t('No bookings yet.')}</p> : (
         <ul className="doc-list">{bookings.map(b => (
