@@ -7,6 +7,7 @@ import { BarChart, SERIES } from '../../components/charts';
 import { Change, Kpi, Panel } from '../../components/stat-cards';
 import { excel } from '../../(app)/reports/tabs';
 import { periodText } from '@/lib/plans';
+import { StartOrder } from '../companies/[id]/forms';
 import { Card, Chips, CompanyLink, Head, List, Loaded, More, PaidBadge, SearchBox, StateBadge, dayOf, dayShort, howPaid, known, n, planLabel, rs, timeOf, todayKey, useFilters, useLoad, usePages } from '../parts';
 
 const SHOWS = { all: 'All', paid: 'Paid', created: 'Not finished', failed: 'Failed' };
@@ -18,7 +19,7 @@ export default function Payments() {
   const [f, set] = useFilters({ status: 'all' });
   const status = known(SHOWS, f.status, 'all');
   const [q, setQ] = useState('');
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(false), [order, setOrder] = useState(null);
   const path = `/api/admin/payments?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
   const from = usePages(path);
   const download = async () => {
@@ -48,7 +49,7 @@ export default function Payments() {
               {d.mandates.length ? <ul className="adm-rows adm-short">{d.mandates.map(m => <li key={m.id}><CompanyLink id={m.companyId} name={m.company}>{m.planName}, {n(m.seats)} {m.seats === 1 ? 'user' : 'users'} · {m.status === 'active' ? `next about ${dayShort(m.ends)}` : `stopped ${dayShort(m.endedAt)}`}</CompanyLink><b>{rs(m.amount)}</b><span className={'badge ' + (m.status === 'active' ? 'ok' : 'muted')}>{m.status === 'active' ? 'On' : 'Off'}</span></li>)}</ul> : <p className="hint adm-none">Nobody is on auto-pay yet.</p>}
             </Card>
           </div>
-          <Card icon="list" title="All payments" hint="“Not finished” means they opened the payment page and left. A call often helps." right={<button className="btn btn-sm" onClick={download}><Icon name="download" />Excel</button>}>
+          <Card icon="list" title="All payments" hint="“Not finished” means they opened the payment page and left. If you did get the money, press “Start this plan”." right={<button className="btn btn-sm" onClick={download}><Icon name="download" />Excel</button>}>
             <div className="filter-bar">
               <SearchBox placeholder="Find a company, person or reference" onChange={setQ} />
               <Chips label="Status" options={SHOWS} value={status} onChange={v => set({ status: v })} />
@@ -56,7 +57,7 @@ export default function Payments() {
             <List rows={d.rows} empty="No payments here." cols={[
               { head: 'Company', main: true, cell: p => <CompanyLink id={p.companyId} name={p.company}>{p.payer}</CompanyLink> },
               { head: 'Amount', num: true, cell: p => <b>{rs(p.amount)}</b> },
-              { head: 'Status', cell: p => <PaidBadge p={p} /> },
+              { head: 'Status', cell: p => <span className="adm-plan"><PaidBadge p={p} />{p.onHold && p.companyId && <button className="btn btn-sm" onClick={() => setOrder(p)}>Start this plan</button>}</span> },
               { head: 'Plan', cell: p => `${p.planName}, ${p.seats} ${p.seats === 1 ? 'user' : 'users'}, ${periodText(p.period)}` },
               { head: 'Date', cell: p => `${dayShort(p.paidAt ?? p.createdAt)}, ${timeOf(p.paidAt ?? p.createdAt)}` },
               { head: 'How', cell: p => <span className="adm-ref">{howPaid(p)}</span> },
@@ -65,6 +66,7 @@ export default function Payments() {
           </Card>
         </>
       )}</Loaded>
+      {order && <StartOrder companyId={order.companyId} name={order.company} p={order} done={from.reload} onClose={() => setOrder(null)} />}
       {choosing && <ChooseCompany onClose={() => setChoosing(false)} />}
     </>
   );
@@ -78,7 +80,7 @@ function ChooseCompany({ onClose }) {
   return (
     <Modal title="Who paid you?" onClose={onClose}>
       <SearchBox placeholder="Find the company, person or number" onChange={setQ} />
-      <Loaded from={from} what="the companies">{d => (d.rows.length ? <ul className="adm-rows adm-short adm-choose">{d.rows.map(c => <li key={c.id}><button className="adm-co adm-open" onClick={() => router.push(`/admin/companies/${c.id}?do=payment`)}><strong>{c.name}</strong><small>{c.owner} · {c.state === 'plan' ? planLabel(c.plan) : c.phone || c.email}</small></button><StateBadge state={c.state} plan={c.plan} /></li>)}</ul> : <p className="hint adm-none">No company matches. They need a login first.</p>)}</Loaded>
+      <Loaded from={from} what="the companies">{d => (d.rows.length ? <ul className="adm-rows adm-short adm-choose">{d.rows.map(c => <li key={c.id}><button className="adm-co adm-open" onClick={() => router.push(`/admin/companies/${c.id}?do=payment`)}><strong>{c.name}</strong><small>{c.owner} · {c.state === 'plan' ? planLabel(c.plan) : c.phone || c.email}</small></button><StateBadge state={c.state} plan={c.plan} free={c.free} /></li>)}</ul> : <p className="hint adm-none">No company matches. They need a login first.</p>)}</Loaded>
       <div className="modal-actions"><button className="btn" onClick={onClose}>Cancel</button></div>
     </Modal>
   );

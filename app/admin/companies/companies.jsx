@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from '../../components/icons';
 import { api, useToast } from '../../components/ui';
 import { excel } from '../../(app)/reports/tabs';
 import { COMPANY_SHOWS, COMPANY_SORTS, STATES } from '@/lib/admin-kinds';
-import { Card, Chips, CompanyLink, Head, List, Loaded, More, Reach, SearchBox, Seen, StateBadge, dayOf, endsText, industryLabel, known, lastSeen, n, planLabel, rs, todayKey, useFilters, usePages } from '../parts';
+import { Card, Chips, CompanyLink, Head, List, Loaded, More, Reach, SearchBox, Seen, StateBadge, endDay, endsText, industryLabel, known, lastSeen, n, planLabel, rs, todayKey, useFilters, usePages } from '../parts';
 
 // Every company on TAG CRM.
 export default function Companies() {
@@ -20,7 +21,7 @@ export default function Companies() {
     setBusy(true);
     try {
       const { rows } = await api(path + '&all=1');
-      await excel(`tag-crm-companies-${todayKey()}.xlsx`, { Companies: rows.map(c => ({ Company: c.name, Business: industryLabel(c.industry), Plan: c.state === 'plan' ? planLabel(c.plan) : STATES[c.state], Users: c.seats, 'People now': c.people, Ends: dayOf(c.ends), 'Auto-pay': c.autopay ? 'On' : 'Off', Owner: c.owner ?? '', Mobile: c.phone ?? '', Email: c.email ?? '', Leads: c.leads, Calls: c.calls, 'Paid in total': c.paid, 'Last here': lastSeen(c.lastActive), Joined: dayOf(c.joined) })) });
+      await excel(`tag-crm-companies-${todayKey()}.xlsx`, { Companies: rows.map(c => ({ Company: c.name, Business: industryLabel(c.industry), Plan: c.state === 'plan' ? planLabel(c.plan) : STATES[c.state], Users: c.seats, 'People now': c.people, Free: c.free ? 'Yes' : '', Ends: endDay(c.ends), 'Auto-pay': c.autopay ? 'On' : 'Off', Owner: c.owner ?? '', Mobile: c.phone ?? '', Email: c.email ?? '', Leads: c.leads, Calls: c.calls, 'Paid in total': c.paid, 'Last here': lastSeen(c.lastActive), Joined: dayOf(c.joined) })) });
     } catch (e) { toast(e.message, true); }
     setBusy(false);
   };
@@ -38,7 +39,7 @@ export default function Companies() {
             <List rows={d.rows} onOpen={c => router.push(`/admin/companies/${c.id}`)} empty={q ? 'No company matches. Try fewer letters.' : 'No company here.'} cols={[
               { head: 'Company', main: true, cell: c => <CompanyLink id={c.id} name={c.name}>{industryLabel(c.industry)}{c.noted && ' · has a note'}</CompanyLink> },
               { head: 'Owner', cell: c => <span className="adm-co"><strong>{c.owner ?? '–'}</strong><small>{c.phone || c.email}</small></span> },
-              { head: 'Plan', cell: c => <span className="adm-plan"><StateBadge state={c.state} plan={c.plan} /><small className="hint">{c.autopay ? 'Auto-pay on' : c.state === 'blocked' ? 'Can’t sign in' : endsText(c.ends, c.state)}</small></span> },
+              { head: 'Plan', cell: c => <span className="adm-plan"><StateBadge state={c.state} plan={c.plan} free={c.free} /><small className="hint">{c.autopay ? 'Auto-pay on' : c.state === 'blocked' ? 'Can’t sign in' : endsText(c.ends, c.state)}</small><Link className="btn btn-sm" href={`/admin/companies/${c.id}?do=edit`}><Icon name="edit" />Edit plan</Link></span> },
               { head: 'People', num: true, cell: c => `${n(c.people)} of ${n(Math.max(c.seats, c.people))}` },
               { head: 'Leads', num: true, cell: c => n(c.leads) },
               { head: 'Calls', num: true, cell: c => n(c.calls) },

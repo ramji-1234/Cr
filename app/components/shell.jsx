@@ -154,7 +154,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
             <div className="side-foot">
               {admin && !user.guest && (
                 <div className="plan-box">
-                  <div className="top"><strong>{t(access.planName)}</strong><span>{access.active ? plural(t, access.daysLeft, '{n} day left', '{n} days left') : t(access.notStarted ? 'Not started' : 'Ended')}</span></div>
+                  <div className="top"><strong>{t(access.planName)}</strong><span>{access.forever ? t('No end date') : access.active ? plural(t, access.daysLeft, '{n} day left', '{n} days left') : t(access.notStarted ? 'Not started' : 'Ended')}</span></div>
                   <div className="meter"><span style={{ width: (access.active ? trialPercent : 0) + '%' }} /></div>
                   <Link href="/billing" className="btn btn-primary">{t(access.notStarted ? 'Start free trial' : access.autopay ? 'Manage plan' : access.plan === 'trial' || !access.active ? 'Choose a plan' : 'Manage plan')}</Link>
                 </div>

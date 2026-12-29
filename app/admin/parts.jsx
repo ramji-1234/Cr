@@ -7,7 +7,7 @@ import { Avatar, Modal, api, useToast } from '../components/ui';
 import { STATES } from '@/lib/admin-kinds';
 import { INDUSTRIES } from '@/lib/industries';
 import { money } from '@/lib/deals';
-import { PLANS } from '@/lib/plans';
+import { PLANS, isForever } from '@/lib/plans';
 import { intlNumber } from '@/lib/placeholders';
 
 // Small pieces every screen of the admin panel uses. Days and times are always India's, as in the numbers themselves.
@@ -19,6 +19,7 @@ export const n = v => Math.round(Number(v ?? 0)).toLocaleString('en-IN');
 export const rs = (v, short = false) => money(v ?? 0, short);
 export const dayOf = d => (d ? show(typeof d === 'string' && d.length === 10 ? d + 'T12:00:00+05:30' : d, { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
 // For lists: without the year while it is this year.
+export const endDay = ends => (isForever(ends) ? 'No end date' : dayOf(ends));
 export const dayShort = d => (d && dayKey(typeof d === 'string' && d.length === 10 ? d + 'T12:00:00+05:30' : d).slice(0, 4) === todayKey().slice(0, 4) ? dayOf(d).replace(/ \d{4}$/, '') : dayOf(d));
 export const timeOf = d => show(d, { hour: 'numeric', minute: '2-digit' });
 export const minutesText = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -38,6 +39,7 @@ export const Seen = ({ at }) => { const text = lastSeen(at); return <span classN
 // How long a plan still runs, in words.
 export function endsText(ends, state) {
   if (state === 'waiting') return 'Trial not started';
+  if (isForever(ends)) return 'No end date';
   const days = Math.ceil((new Date(ends) - Date.now()) / 864e5);
   return days > 1 ? `${days} days left` : days === 1 ? 'Ends within a day' : `Ended ${dayShort(ends)}`;
 }
@@ -165,7 +167,7 @@ export const PersonCell = ({ p }) => <Link className="adm-who" href={`/admin/con
 export const CompanyLink = ({ id, name, children }) => (id ? <Link className="adm-co" href={`/admin/companies/${id}`}><strong>{name}</strong>{children && <small>{children}</small>}</Link> : <span className="adm-co"><strong>{name}</strong>{children && <small>{children}</small>}</span>);
 
 const STATE_TONE = { plan: 'ok', trial: 'badge-brand', ended: 'badge-amber', blocked: 'badge-red', waiting: 'muted' };
-export const StateBadge = ({ state, plan }) => <span className={'badge ' + STATE_TONE[state]}>{state === 'plan' ? planLabel(plan) : STATES[state]}</span>;
+export const StateBadge = ({ state, plan, free }) => <span className={'badge ' + STATE_TONE[state]}>{state === 'plan' ? planLabel(plan) + (free ? ', free' : '') : STATES[state]}</span>;
 
 // Call, WhatsApp and email, whichever we have.
 export function Reach({ name, phone, email, big = false }) {
@@ -180,7 +182,7 @@ export function Reach({ name, phone, email, big = false }) {
 
 const PAID = { paid: ['ok', 'Paid'], created: ['badge-amber', 'Not finished'], failed: ['badge-red', 'Failed'] };
 export const PaidBadge = ({ p }) => { const [tone, text] = PAID[p.status] ?? ['muted', p.status]; return <><span className={'badge ' + tone}>{text}</span>{p.test && <> <span className="badge muted">Test</span></>}</>; };
-export const howPaid = p => (p.test ? 'Practice, no real money' : p.byHand ? `${p.reference || p.via || 'By hand'} (saved by you)` : [p.auto ? 'Auto-pay' : 'Online', /razorpay/.test(p.provider) ? 'Razorpay' : 'Cashfree', p.reference].filter(Boolean).join(' · '));
+export const howPaid = p => (p.test ? 'Practice, no real money' : p.byHand ? `${p.reference || p.via || 'By hand'} (saved by you)` : [p.auto ? 'Auto-pay' : p.via === 'manual' ? 'Online, started by you' : 'Online', /razorpay/.test(p.provider) ? 'Razorpay' : 'Cashfree', p.reference].filter(Boolean).join(' · '));
 
 // Two columns: a name and its value.
 export const Facts = ({ rows }) => <dl className="adm-facts">{rows.filter(Boolean).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;

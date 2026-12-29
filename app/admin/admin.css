@@ -145,3 +145,14 @@ table.adm-table td { vertical-align: middle; padding: 10px 12px; font-size: 13.5
   .adm-tools:has(> :nth-child(2)) { width: 100%; justify-content: flex-start; }
   .adm-reach.big { width: 100%; } .adm-reach.big .btn { flex: 1; justify-content: center; }
 }
+
+/* “Edit plan”: one big button for each thing that may have happened. */
+.adm-ways { display: grid; gap: 10px; }
+.adm-ways button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; border: 0; border-radius: 22px; background: var(--pill); color: var(--ink); box-shadow: var(--up-sm); font: inherit; text-align: left; cursor: pointer; }
+.adm-ways button:hover, .adm-ways button:focus-visible { box-shadow: var(--up); }
+.adm-ways svg { flex: none; width: 20px; height: 20px; color: var(--spark-ink); }
+.adm-ways strong, .adm-ways small { display: block; }
+.adm-ways strong { font-size: 14.5px; }
+.adm-ways small { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.adm-ways .stuck svg { color: var(--amber); }
+.adm-plan .btn { margin-top: 5px; }

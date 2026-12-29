@@ -1,12 +1,13 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import Icon from '../../../components/icons';
 import { Modal, useSession } from '../../../components/ui';
 import { BarChart, SERIES } from '../../../components/charts';
 import { Kpi, Panel } from '../../../components/stat-cards';
 import { ROLES } from '@/lib/admin-kinds';
 import { langInfo } from '@/lib/i18n/languages';
-import { Card, CompanyLink, Facts, Field, Head, Loaded, LogList, Reach, Seen, StateBadge, Sure, dayOf, industryLabel, minutesText, n, useAct, useLoad } from '../../parts';
+import { Card, CompanyLink, Facts, Field, Head, Loaded, LogList, Reach, Seen, StateBadge, Sure, dayOf, endsText, industryLabel, minutesText, n, useAct, useLoad } from '../../parts';
 
 const at = (day, options) => new Date(day + 'T00:00').toLocaleDateString('en-IN', options);
 
@@ -42,7 +43,7 @@ function Details({ p, reload }) {
             ['Mobile', p.phone ? <a href={'tel:' + p.phone}>{p.phone}</a> : 'Not given'],
             ['Email', <><a href={'mailto:' + p.email}>{p.email}</a> <span className={'badge ' + (p.verifiedAt ? 'ok' : 'badge-amber')}>{p.verifiedAt ? 'Confirmed' : 'Not confirmed'}</span></>],
             ['Company', <CompanyLink key="c" id={p.companyId} name={p.company}>{industryLabel(p.industry)}</CompanyLink>],
-            ['Plan', <StateBadge key="s" state={p.state} plan={p.plan} />],
+            ['Plan', <span key="s" className="adm-acts"><StateBadge state={p.state} plan={p.plan} free={p.free} /><small className="hint">{p.state !== 'blocked' && endsText(p.ends, p.state)}</small><Link className="btn btn-sm" href={`/admin/companies/${p.companyId}?do=edit`}><Icon name="edit" />Edit plan</Link></span>],
             ['Role', ROLES[p.role]],
             ['Language', langInfo(p.language).name],
             ['Signs in with', [p.google && 'Google', p.passwordSet && 'Password'].filter(Boolean).join(' or ') || 'Nothing yet'],

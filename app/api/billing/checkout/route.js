@@ -15,6 +15,7 @@ export const POST = route(async ({ request, user }) => {
   const price = quote(body?.plan, body?.seats, body?.period);
   if (!price) return fail('Choose a plan, number of users and billing period.');
 
+  if (user.access.forever) return fail('Your plan is free and has no end date, so there is nothing to pay.', 409);
   // Paying by hand as well would charge them twice.
   if (user.access.autopay) return fail('Auto-pay is on, so your plan renews by itself. To change your plan, cancel auto-pay first.', 409);
 

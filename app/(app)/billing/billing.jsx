@@ -199,7 +199,7 @@ export default function Billing() {
           <span className={'badge ' + (access.active ? 'badge-brand' : 'badge-amber')}>{access.active ? t('Active') : access.notStarted ? t('Not started') : t('Ended')}</span>
           <h2>{t(access.planName)}</h2>
           <p className="hint">
-            {access.active ? t(access.plan === 'trial' ? access.daysLeft === 1 ? 'Trial ends {ends} · {daysLeft} day left' : 'Trial ends {ends} · {daysLeft} days left' : access.daysLeft === 1 ? 'Paid until {ends} · {daysLeft} day left' : 'Paid until {ends} · {daysLeft} days left', { ends, daysLeft: access.daysLeft }) : access.notStarted ? t('Your {TRIALDAYS} free days begin when you set up auto-pay', { TRIALDAYS: TRIAL_DAYS }) : t('Ended on {ends}', { ends })}
+            {access.forever ? t('Free for you, with no end date') : access.free ? t('Free for you until {ends}', { ends }) : access.active ? t(access.plan === 'trial' ? access.daysLeft === 1 ? 'Trial ends {ends} · {daysLeft} day left' : 'Trial ends {ends} · {daysLeft} days left' : access.daysLeft === 1 ? 'Paid until {ends} · {daysLeft} day left' : 'Paid until {ends} · {daysLeft} days left', { ends, daysLeft: access.daysLeft }) : access.notStarted ? t('Your {TRIALDAYS} free days begin when you set up auto-pay', { TRIALDAYS: TRIAL_DAYS }) : t('Ended on {ends}', { ends })}
             {info && ` · ${t(access.seats === 1 ? '{users} of {seats} user' : '{users} of {seats} users', { users: info.users, seats: access.seats })}`}
           </p>
         </div>

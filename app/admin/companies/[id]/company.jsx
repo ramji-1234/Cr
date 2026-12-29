@@ -6,9 +6,9 @@ import { useSession } from '../../../components/ui';
 import { BarChart, SERIES } from '../../../components/charts';
 import { Kpi, Panel } from '../../../components/stat-cards';
 import { PANEL_ACTIONS, ROLES } from '@/lib/admin-kinds';
-import { periodText, pricesIn } from '@/lib/plans';
-import { Card, Facts, Head, List, Loaded, LogList, PaidBadge, PersonCell, Reach, Seen, StateBadge, Sure, dayOf, endsText, howPaid, industryLabel, minutesText, n, people, planLabel, rs, useAct, useLoad } from '../../parts';
-import { AddDays, Block, ChangePlan, ChangeCountry, ChangeType, SavePayment } from './forms';
+import { isForever, periodText, pricesIn } from '@/lib/plans';
+import { Card, Facts, Head, List, Loaded, LogList, PaidBadge, PersonCell, Reach, Seen, StateBadge, Sure, dayOf, endDay, endsText, howPaid, industryLabel, minutesText, n, people, planLabel, rs, useAct, useLoad } from '../../parts';
+import { AddDays, Block, EditPlan, FreePlan, StartOrder, ChangePlan, ChangeCountry, ChangeType, SavePayment } from './forms';
 import { countryOf, isAbroad } from '@/lib/countries';
 
 const at = (day, options) => new Date(day + 'T00:00').toLocaleDateString('en-IN', options);
@@ -29,6 +29,7 @@ export default function Company({ id, start }) {
 function Details({ c, reload, start }) {
   const router = useRouter(), me = useSession();
   const [open, setOpen] = useState(start);
+  const [order, setOrder] = useState(null); // a payment that never became a plan
   const close = () => setOpen(null);
   const [act, busy] = useAct('/api/admin/companies/' + c.id, reload);
   const [remove, removing] = useAct('/api/admin/companies/' + c.id, () => router.replace('/admin/companies'));
@@ -43,7 +44,7 @@ function Details({ c, reload, start }) {
     <>
       {c.state === 'blocked' && <div className="notice danger adm-note"><Icon name="lock" /><div className="grow"><strong>Blocked since {dayOf(c.blockedAt)}.</strong> Nobody there can sign in and nothing is sent for them. New leads are still kept.{c.blockedReason && <> Reason: {c.blockedReason}</>}</div><button className="btn btn-sm" onClick={() => setOpen('unblock')}>Open again</button></div>}
       <div className="kpis">
-        <Kpi icon="tag" tone="brand" value={<span className="adm-word">{planLabel(c.plan)}</span>} label="Plan" bad={c.state === 'ended' || c.state === 'blocked'}><span className="growth">{endsText(c.ends, c.state)}{c.autopay && ' · auto-pay on'}</span></Kpi>
+        <Kpi icon="tag" tone="brand" value={<span className="adm-word">{planLabel(c.plan)}</span>} label={c.free && running ? 'Plan, given free' : 'Plan'} bad={c.state === 'ended' || c.state === 'blocked'}><span className="growth">{endsText(c.ends, c.state)}{c.autopay && ' · auto-pay on'}</span></Kpi>
         <Kpi icon="users" tone="green" value={`${n(here)} of ${n(c.people)}`} label="People active today"><span className="growth">Last here: <Seen at={c.lastActive} /></span></Kpi>
         <Kpi icon="phone" tone="blue" value={n(c.calls)} label="Calls noted"><span className="growth">{n(c.leads)} leads</span></Kpi>
         <Kpi icon="card" tone="violet" value={rs(c.paid)} label="Paid in total"><span className="growth">{n(c.payments.filter(p => p.status === 'paid' && !p.test).length)} payments</span></Kpi>
@@ -52,18 +53,18 @@ function Details({ c, reload, start }) {
       <div className="an-grid">
         <Card icon="card" title="Plan and payments" hint="What you change here works for them at once.">
           <Facts rows={[
-            ['Plan', <><StateBadge key="b" state={c.state} plan={c.plan} /> {c.state !== 'plan' && c.plan !== 'trial' && planLabel(c.plan)}</>],
+            ['Plan', <><StateBadge key="b" state={c.state} plan={c.plan} free={c.free} /> {c.state !== 'plan' && c.plan !== 'trial' && planLabel(c.plan)}</>],
             ['For', <>{industryLabel(c.industry)} only{' '}<span className={'badge ' + (c.industryLocked ? 'ok' : 'badge-amber')} title={c.industryLocked ? 'They bought a plan, so they can’t change it.' : 'They can still change it until they buy a plan.'}>{c.industryLocked ? 'Locked' : 'Not locked yet'}</span></>],
             ['Country', `${countryOf(c.country).name}${isAbroad(c.country) ? ` (prices in ${pricesIn(c.country).name})` : ''}`],
             ['Users', `${n(c.people)} of ${n(c.seats)} in use`],
-            [running ? 'Runs until' : 'Ended on', c.state === 'waiting' ? 'Trial not started' : dayOf(c.ends)],
+            [running ? 'Runs until' : 'Ended on', c.state === 'waiting' ? 'Trial not started' : endDay(c.ends)],
             ['Auto-pay', c.mandate ? `On since ${dayOf(c.mandate.since)}: ${rs(c.mandate.amount)} for ${planLabel(c.mandate.plan)}` : 'Off'],
             ['Automation (paid extra)', <label key="a" className="switch-mini" title={c.automation ? 'On' : 'Off'}><input type="checkbox" checked={c.automation} disabled={busy} onChange={e => act({ action: 'automation', on: e.target.checked })} aria-label="Automation (paid extra)" /><span /></label>],
           ]} />
           <div className="adm-acts card-pad">
-            <button className="btn btn-primary" onClick={() => setOpen('payment')}><Icon name="plus" />Save a payment</button>
-            <button className="btn" onClick={() => setOpen('extend')}><Icon name="calendar" />Add days</button>
-            <button className="btn" onClick={() => setOpen('plan')}><Icon name="edit" />Change plan</button>
+            <button className="btn btn-primary" onClick={() => setOpen('edit')}><Icon name="edit" />Edit plan</button>
+            <button className="btn" onClick={() => setOpen('payment')}><Icon name="plus" />Save a payment</button>
+            {!isForever(c.ends) && <button className="btn" onClick={() => setOpen('extend')}><Icon name="calendar" />Add days</button>}
             <button className="btn" onClick={() => setOpen('industry')}><Icon name="target" />Change business type</button>
             <button className="btn" onClick={() => setOpen('country')}><Icon name="globe" />Change country</button>
             {c.autopay && <button className="btn" onClick={() => setOpen('autopay_off')}><Icon name="x" />Cancel auto-pay</button>}
@@ -96,7 +97,7 @@ function Details({ c, reload, start }) {
           { head: 'Date', main: true, cell: p => <strong>{dayOf(p.paidAt ?? p.createdAt)}</strong> },
           { head: 'Plan', cell: p => `${p.planName}, ${p.seats} ${p.seats === 1 ? 'user' : 'users'}, ${periodText(p.period)}` },
           { head: 'Amount', num: true, cell: p => <b>{rs(p.amount)}</b> },
-          { head: 'Status', cell: p => <PaidBadge p={p} /> },
+          { head: 'Status', cell: p => <span className="adm-plan"><PaidBadge p={p} />{p.onHold && <button className="btn btn-sm" onClick={() => setOrder(p)}>Start this plan</button>}</span> },
           { head: 'How', cell: howPaid },
         ]} />
       </Card>
@@ -116,6 +117,9 @@ function Details({ c, reload, start }) {
         )}
       </Card>
 
+      {open === 'edit' && <EditPlan c={c} onPick={setOpen} onOrder={p => { close(); setOrder(p); }} onClose={close} />}
+      {open === 'free' && <FreePlan c={c} act={act} busy={busy} onClose={close} />}
+      {order && <StartOrder companyId={c.id} name={c.name} p={order} done={reload} onClose={() => setOrder(null)} />}
       {open === 'extend' && <AddDays c={c} act={act} busy={busy} onClose={close} />}
       {open === 'plan' && <ChangePlan c={c} act={act} busy={busy} onClose={close} />}
       {open === 'country' && <ChangeCountry c={c} act={act} busy={busy} onClose={close} />}

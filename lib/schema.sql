@@ -1228,3 +1228,6 @@ CREATE INDEX IF NOT EXISTS voice_notes_company_idx ON voice_notes (company_id, c
 -- guest: made by “Continue without login”. Deleted after a day.
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS guest boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS companies_guest_idx ON companies (plan_expires_at) WHERE guest;
+
+-- ===== v37: a plan we give for free (admin panel). With no end date it runs until 31 Dec 2099 (FOREVER in lib/plans.js). =====
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS plan_free boolean NOT NULL DEFAULT false;

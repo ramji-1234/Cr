@@ -9,7 +9,7 @@ export const GET = route(async ({ user, params }) => {
   return found ? json({ company: { ...found, ours: row.ours || found.id === user.companyId, done } }) : fail('Company not found.', 404);
 }, { auth: 'platform' });
 
-// POST { action, … }: extend { days }, plan { plan, seats, until }, end, payment { plan, seats, period, amount, how, reference, day, key },
+// POST { action, … }: extend { days }, plan { plan, seats, until }, free { plan, seats, until? }, order { order, sure? }, end, payment { plan, seats, period, amount, how, reference, day, key },
 // automation { on }, industry { industry, stages }, autopay_off, note { note }, block { reason } or unblock.
 export const POST = route(async ({ request, user, params }) => {
   const { action, ...body } = (await readBody(request)) ?? {};
