@@ -259,6 +259,8 @@ h1 em, .hero-ai h1 em, .hero h1 em { color: var(--spark-ink); background: none; 
 .drop:hover, .drop.over, .drop-big:hover, .drop-big.over { box-shadow: var(--focus); }
 .drop .big, .drop-ic { border-radius: 50%; background: var(--pill); color: var(--spark-ink); box-shadow: var(--up); }
 @media (max-width: 600px) { .import-ways { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .import-ways button { justify-content: center; min-width: 0; padding-inline: 6px; text-align: center; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; } .import-ways svg { display: none; } }
+/* Two fingers or a double tap don't zoom the CRM; scrolling works as before. Customers can still zoom brochures and documents. */
+html:has(.shell, .auth-page) { touch-action: pan-x pan-y; }
 .drop-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .from-contacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; align-items: start; }
 .from-contacts h2 { margin: 0 0 8px; font-size: 19px; }

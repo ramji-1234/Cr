@@ -3,6 +3,7 @@ import { dictFor, pageLang, serverT, titleIn } from '@/lib/i18n/server';
 import AuthForm from '../auth-form';
 
 export const dynamic = 'force-dynamic';
+export const viewport = { maximumScale: 1, userScalable: false }; // the screen stays still, like an app (soft.css: touch-action)
 export const generateMetadata = titleIn('Choose a new password', { robots: { index: false } });
 
 export default async function Reset({ searchParams }) {

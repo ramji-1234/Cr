@@ -6,6 +6,7 @@ import Shell from '../components/shell';
 import { dictFor, pageLang, signedIn } from '@/lib/i18n/server';
 
 export const dynamic = 'force-dynamic';
+export const viewport = { maximumScale: 1, userScalable: false }; // the screen stays still, like an app (soft.css: touch-action)
 
 export default async function AppLayout({ children }) {
   const user = await signedIn();

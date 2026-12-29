@@ -7,6 +7,7 @@ import { INDUSTRIES } from '@/lib/industries';
 import AuthForm from '../../auth-form';
 
 export const dynamic = 'force-dynamic';
+export const viewport = { maximumScale: 1, userScalable: false }; // the screen stays still, like an app (soft.css: touch-action)
 export const generateMetadata = titleIn('Continue with Google');
 
 // Back from Google: signs them in, or asks the one thing that is still missing.

@@ -8,6 +8,7 @@ import Door from './door';
 import './admin.css';
 
 export const dynamic = 'force-dynamic';
+export const viewport = { maximumScale: 1, userScalable: false }; // the screen stays still, like an app (soft.css: touch-action)
 export const metadata = { robots: { index: false, follow: false } }; // each page names its own tab (title.js)
 
 // The admin panel: every company on TAG CRM, only for the people who run it (lib/platform.js). Anyone else gets the door, which

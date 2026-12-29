@@ -41,7 +41,10 @@ export function LookKeeper() {
     paint(isNight());
     const other = e => { if (e.key === LOOK_KEY && !DAY_ONLY.test(window.location.pathname)) paint(e.newValue === 'night'); };
     window.addEventListener('storage', other);
-    return () => window.removeEventListener('storage', other);
+    // iPhone browsers that zoom with two fingers in spite of the page's settings: the CRM's own screens stay still.
+    const still = e => { if (document.querySelector('.shell, .auth-page')) e.preventDefault(); };
+    document.addEventListener('gesturestart', still, { passive: false });
+    return () => { window.removeEventListener('storage', other); document.removeEventListener('gesturestart', still); };
   }, []);
   return null;
 }
