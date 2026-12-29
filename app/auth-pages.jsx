@@ -26,7 +26,8 @@ const GOOGLE = {
 export async function authPages(start, asked) {
   const after = asked?.to === 'admin' ? '/admin' : '/';
   const look = lookAsked(asked?.look);
-  if (await currentUser()) redirect(after + (look ? '?look=' + look : ''));
+  const already = await currentUser();
+  if (already && !already.guest) redirect(after + (look ? '?look=' + look : ''));
   const reset = asked?.reset === '1';
   const lang = await pageLang(null, asked?.lang);
   const industry = Object.hasOwn(INDUSTRIES, asked?.industry ?? '') ? asked.industry : undefined;
@@ -39,6 +40,7 @@ export async function authPages(start, asked) {
       after, endpoint: '/api/auth/login', submit: t('Sign in'), google: google(''),
       notice: Object.hasOwn(GOOGLE, asked?.google ?? '') ? t(GOOGLE[asked.google]) : '',
       fields: [{ name: 'email', label: t('Email'), type: 'email', autoComplete: 'email' }, { name: 'password', label: t('Password'), type: 'password', autoComplete: 'current-password' }],
+      guest: after === '/' && { language: lang, industry }, // “Continue without login” (lib/guest.js)
       aside: <a href="/forgot">{t('Forgot password?')}</a>,
       footer: <>{t('New to TAG CRM?')} <a href="/signup">{t('Create your company account')}</a></>,
     },

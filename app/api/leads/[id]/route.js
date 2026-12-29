@@ -1,8 +1,9 @@
 import { query } from '@/lib/db';
-import { isAdmin, leadsOthers } from '@/lib/auth';
+import { isAdmin, leadsOthers, validEmail } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { assignable, cleanSource, cleanTags, findLead, maskLead } from '@/lib/leads';
-import { route, json, fail, readBody, text } from '@/lib/api';
+import { route, json, fail, readBody, text, cleanPhone, phoneKey } from '@/lib/api';
+import { applyDndList } from '@/lib/privacy';
 import { setupOf } from '@/lib/industries';
 import { PLAN_NAMES } from '@/lib/plans';
 import { accountByName, cleanAccountName, findAccount } from '@/lib/sales';
@@ -21,7 +22,7 @@ export const GET = route(async ({ user, params }) => {
   return lead ? json({ lead: maskLead(user, lead) }) : fail('Lead not found.', 404);
 });
 
-// PATCH { name?, tags?, source?, assignTo?, details?: { field: value } (an empty value removes that field),
+// PATCH { name?, phone?, email? ('' removes it), tags?, source?, assignTo?, details?: { field: value } (an empty value removes that field),
 //         accountId? | accountName? (links or makes the account; null/'' unlinks), jobTitle? }. Anyone who can open the lead can rename and tag it;
 // assigning to someone else needs an admin on the Team plan.
 export const PATCH = route(async ({ request, user, params }) => {
@@ -41,6 +42,21 @@ export const PATCH = route(async ({ request, user, params }) => {
       if (value) details[key] = value; else delete details[key];
     }
     if (Object.keys(details).length > 40) return fail('A lead can have up to 40 details.');
+  }
+  // The number and email: not for people who only see hidden numbers.
+  let phone = null, email = null;
+  if (body?.phone !== undefined || body?.email !== undefined) {
+    if (user.perms.seePhones === false) return fail('You don’t have permission to change phone numbers. Ask an admin.', 403);
+    if (body.phone !== undefined && body.phone !== lead.phone) {
+      phone = cleanPhone(body.phone, user.country);
+      if (!phone) return fail('That phone number is not valid.');
+      const { rows: [other] } = await query('SELECT 1 FROM leads WHERE company_id = $1 AND id <> $2 AND (phone_key = $3 OR $3 = ANY(alt_keys))', [user.companyId, lead.id, phoneKey(phone)]);
+      if (other) return fail('Another lead already has this number.', 409);
+    }
+    if (body.email !== undefined) {
+      email = text(body.email, 254);
+      if (email && !validEmail(email)) return fail('Enter a valid email address.');
+    }
   }
   let account = { set: false, id: null };
   if (body?.accountId !== undefined) {
@@ -64,12 +80,17 @@ export const PATCH = route(async ({ request, user, params }) => {
                       details = COALESCE($10::jsonb, details),
                       account_id = CASE WHEN $11 THEN $12::uuid ELSE account_id END,
                       job_title = CASE WHEN $13 THEN NULLIF($14, '') ELSE job_title END,
+                      phone = COALESCE($15, phone), phone_key = COALESCE($16, phone_key),
+                      email = CASE WHEN $17::text IS NULL THEN email ELSE NULLIF($17, '') END,
+                      dnd = CASE WHEN $15::text IS NOT NULL AND dnd_source = 'Scrub list' THEN false ELSE dnd END,
+                      dnd_source = CASE WHEN $15::text IS NOT NULL AND dnd_source = 'Scrub list' THEN NULL ELSE dnd_source END,
                       updated_at = now()
       WHERE id = $1 AND company_id = $2`,
     [lead.id, user.companyId, assigning, body?.assignTo ?? null, text(body?.name, 160),
       body?.tags !== undefined, JSON.stringify(cleanTags(body?.tags)), body?.source !== undefined, cleanSource(body?.source), details && JSON.stringify(details),
-      account.set, account.id, body?.jobTitle !== undefined, text(body?.jobTitle, 80)],
+      account.set, account.id, body?.jobTitle !== undefined, text(body?.jobTitle, 80), phone, phone && phoneKey(phone), email],
   );
+  if (phone) await applyDndList(user.companyId); // the new number may be on the company's DND list
   const saved = await findLead(user, lead.id);
   if (assigning && body.assignTo !== lead.assignedTo) audit(user, 'lead.assign', `${lead.name}: ${lead.assignedName ?? 'nobody'} → ${saved?.assignedName ?? 'nobody'}`, lead.id);
   return json({ lead: maskLead(user, saved) });

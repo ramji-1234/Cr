@@ -111,7 +111,7 @@ Open http://localhost:3000 and create a company account. With no `DATABASE_URL`,
 - **Plans** (`lib/plans.js`): Trial (5 days, Imperial features; schema v26 sets the default), Solitaire (id `calling`, 1 user), Imperial (id `team`, per user). Names customers see: `PLAN_NAMES`, and `planNames` in the website's `pricing.mjs`. Gate team features with `user.access.features.team`.
 - **Icons:** `<Icon name="…" />` from `app/components/icons.jsx`. Add new ones there as small inline SVG paths.
 - **Navigation:** `app/components/shell.jsx` has these sections:
-  - Calling: Call queue, Follow-ups, All leads, Tasks, Import, Brochures
+  - Calling: Call queue, Follow-ups, All leads, Tasks, Voice notes, Import, Brochures
   - Connect apps (admins): Lead sources, Facebook & Instagram (`/sources?app=facebook`), WhatsApp, email & SMS (`/channels`)
   - Messaging: Templates, Automations (admins)
   - Sales: Deals, Accounts, Reports
@@ -147,9 +147,13 @@ Open http://localhost:3000 and create a company account. With no `DATABASE_URL`,
 - **Cashfree** checkout for plans (`lib/cashfree.js`, `/api/hooks/cashfree`, 25 Dec 2026), or Razorpay when there are no Cashfree keys; with a test mode. Setup: DEPLOY.md "Payments with Cashfree".
 
 **Calling:**
-- Import has three ways: a file, Contacts, or paste. Contacts (`FromContacts` in `app/(app)/import/importer.jsx`): Chrome on Android opens the phone’s own contact list (Contact Picker), an iPhone fills in one saved person from its keyboard (autocomplete names), and everywhere a .vcf file adds many. No browser lets a website read the whole contact list.
+- Import has three ways: a file, Contacts, or paste. Contacts (`FromContacts` in `app/(app)/import/importer.jsx`): Chrome on Android opens the phone’s own contact list (Contact Picker), an iPhone fills in one saved person from its keyboard (autocomplete names), and everywhere a .vcf file adds many. No browser lets a website read the whole contact list. People chosen this way (`peopleFrom`, `kind: 'people'`) skip the column review: a list and one “Add” button (owner’s wish, 29 Dec 2026). “Create a new contact” is the form for name, number, address and email.
 - Call queue with an AI priority score. Until someone has a lead or a call (`hasStarted` in `lib/leads.js`), the page shows only “Add your first leads”: no numbers, no switches.
 - Tap-to-call screen: outcome, notes, callback time and history.
+- Edit and delete a lead: pencil on each row of All leads and on the call page (`app/(app)/lead-edit.jsx`), or tick several / “Select all”. On phones the rarer bulk actions are under “More options”. PATCH `/api/leads/[id]` also takes `phone` (409 when another lead has it) and `email`; both need `seePhones`.
+- Real estate has “Send properties” (everything) next to “Send brochure” (only those with a brochure); other businesses have only the second.
+- **Voice notes** (schema v36 `voice_notes`, `lib/voice-notes.js`, `app/(app)/voice-notes.jsx`): recorded in the browser by the person using the CRM, up to 5 minutes; never the phone call itself. After a call, on each lead, and on `/voice`. With a lead: heard by whoever sees the lead. Without: only by the person who said it. The type is read from the bytes; the sound is served in parts (Range), which Safari needs. 500 MB per company.
+- **Continue without login** (`lib/guest.js`, `POST /api/auth/guest`, `companies.guest`): a company of their own with 6 sample leads (numbers of zeros, so nobody is called), deleted by the scheduler after 24 hours. `route()` lets guests change only what `guestMay` lists: nothing that sends, publishes, costs money or connects apps. Guests are in none of the admin panel’s numbers (`CUSTOMERS` in `lib/admin-stats.js`), and `lib/email.js` sends nothing to `.invalid`. A guest who signs up starts a new, empty account.
 - Follow-ups.
 - Ask TAG, the 3D robot: chat, today's plan, voice, reminders, morning briefing, and lead brief / tidy notes / WhatsApp draft. It uses Claude when `ANTHROPIC_API_KEY` is set, otherwise rules.
 

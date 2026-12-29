@@ -57,6 +57,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
     { href: '/?view=due', label: t('Follow-ups'), icon: 'clock', on: path === '/' && view === 'due' },
     { href: '/leads', label: t('All leads'), icon: 'table', on: path === '/leads' },
     { href: '/tasks', label: t('Tasks'), icon: 'check', on: path === '/tasks' },
+    { href: '/voice', label: t('Voice notes'), icon: 'mic', on: path === '/voice' },
     { href: '/import', label: t('Import leads'), icon: 'upload', on: path === '/import' },
     { href: '/brochures', label: t(terms.catalog), icon: terms.places ? 'building' : 'file', on: path === '/brochures' },
   ].filter(Boolean); // admin-only links are `false` for everyone else
@@ -151,7 +152,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
               <div><strong>{t('Ask TAG is on')}</strong><small>{t('Ranking leads live')} · <kbd>⌘K</kbd></small></div>
             </div>}
             <div className="side-foot">
-              {admin && (
+              {admin && !user.guest && (
                 <div className="plan-box">
                   <div className="top"><strong>{t(access.planName)}</strong><span>{access.active ? plural(t, access.daysLeft, '{n} day left', '{n} days left') : t(access.notStarted ? 'Not started' : 'Ended')}</span></div>
                   <div className="meter"><span style={{ width: (access.active ? trialPercent : 0) + '%' }} /></div>
@@ -162,7 +163,7 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
               <SideSignOut />
               <div className="me">
                 <Avatar name={user.name} size="sm" />
-                <Link href="/settings" className="who" title={t('Your profile and settings')}><strong>{user.name}</strong><small>{user.email}</small></Link>
+                <Link href="/settings" className="who" title={t('Your profile and settings')}><strong>{user.name}</strong><small>{user.guest ? t('Without login') : user.email}</small></Link>
               </div>
             </div>
           </aside>
@@ -176,6 +177,13 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
                 {admin && <Link href="/billing" className="btn btn-dark btn-sm">{t('Start free trial')}</Link>}
               </div>
             )}
+            {user.guest && (
+              <div className="notice info guest-note" style={{ marginBottom: 18 }}>
+                <Icon name="eye" />
+                <div className="grow"><strong>{t('You are looking around without login.')}</strong> {t('These are sample leads. Everything here is deleted after 24 hours.')}</div>
+                <Link href="/signup" className="btn btn-primary btn-sm">{t('Create free account')}</Link>
+              </div>
+            )}
             {!access.active && !access.notStarted && (
               <div className="notice danger" style={{ marginBottom: 18 }}>
                 <Icon name="alert" />
@@ -183,14 +191,14 @@ export default function Shell({ user, lang = 'en', dict, notice, children }) {
                 {admin ? <Link href="/billing" className="btn btn-dark btn-sm">{t('Choose a plan')}</Link> : <span>{t('Ask your account owner to renew.')}</span>}
               </div>
             )}
-            {access.active && access.plan === 'trial' && access.daysLeft <= 3 && admin && path !== '/billing' && (
+            {access.active && access.plan === 'trial' && access.daysLeft <= 3 && admin && !user.guest && path !== '/billing' && (
               <div className="notice" style={{ marginBottom: 18 }}>
                 <Icon name="clock" />
                 <div className="grow">{plural(t, access.daysLeft, 'Your free trial ends in {n} day.', 'Your free trial ends in {n} days.')} {t(access.autopay ? 'Your plan then continues by auto-pay. You can cancel anytime before that.' : 'Pick a plan to keep calling without a break.')}</div>
                 <Link href="/billing" className="btn btn-dark btn-sm">{t(access.autopay ? 'Manage plan' : 'See plans')}</Link>
               </div>
             )}
-            {!user.emailVerifiedAt && <VerifyBanner email={user.email} />}
+            {!user.emailVerifiedAt && !user.guest && <VerifyBanner email={user.email} />}
             {user.mustSetup2fa ? <TwoFactorGate /> : children}
           </main>
         </div>

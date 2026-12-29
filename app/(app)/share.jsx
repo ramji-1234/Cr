@@ -92,7 +92,8 @@ function Bubble({ text }) {
 }
 
 // property: send this one. chosen: send these together. Neither: choose here first.
-export default function ShareDialog({ property: givenProperty, chosen, lead: givenLead, onClose, onSent }) {
+// brochures: choose only among those with a brochure (real estate has a button for properties and one for brochures).
+export default function ShareDialog({ brochures = false, property: givenProperty, chosen, lead: givenLead, onClose, onSent }) {
   const t = useT();
   const user = useSession();
   const toast = useToast();
@@ -117,7 +118,7 @@ export default function ShareDialog({ property: givenProperty, chosen, lead: giv
   const [canShareFile, setCanShareFile] = useState(false);
 
   useEffect(() => {
-    if (!givenProperty) api('/api/properties').then(d => setProperties(d.properties.filter(p => !p.expired))).catch(() => setProperties([]));
+    if (!givenProperty) api('/api/properties').then(d => setProperties(d.properties.filter(p => !p.expired && (!brochures || p.brochures?.length)))).catch(() => setProperties([]));
     if (!givenLead) api('/api/leads').then(d => setLeads(d.leads)).catch(() => setLeads([]));
     try { setCanShareFile(Boolean(navigator.canShare?.({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }))); } catch { /* no file sharing */ }
   }, [givenProperty, givenLead]);
@@ -188,13 +189,13 @@ export default function ShareDialog({ property: givenProperty, chosen, lead: giv
   }
 
   return (
-    <Modal title={choosing || !property ? t('Send {items}', { items: t(T.items) }) : many ? t('Send {n} {items} together', { n: picks.length, items: t(T.items) }) : t('Share {name}', { name: property.name })} onClose={onClose} wide>
+    <Modal title={choosing || !property ? (brochures ? t('Send brochure') : t('Send {items}', { items: t(T.items) })) : many ? t('Send {n} {items} together', { n: picks.length, items: t(T.items) }) : t('Share {name}', { name: property.name })} onClose={onClose} wide>
       {choosing || !property ? (
         <div className="share-step">
           <p className="hint">{t('Tick one or more {items} to send{x}. Star the ones you recommend most.', { items: t(T.items), x: givenLead ? ` ${t('to {name}', { name: givenLead.name })}` : '' })}</p>
           {properties?.length > 6 && <input className="input" value={find} onChange={e => setFind(e.target.value)} placeholder={t('Search {items}', { items: t(T.items) })} aria-label={t('Search {items}', { items: t(T.items) })} />}
           {properties === null ? <span className="spinner" /> : properties.length === 0 ? (
-            <p className="hint">{t.rich('No {items} yet. Add them on the {link} page first.', { items: t(setupOf(user).terms.items), link: <a href="/brochures">{t(setupOf(user).terms.catalog)}</a> })}</p>
+            <p className="hint">{brochures ? t.rich('No brochures yet. Add them on the {link} page first.', { link: <a href="/brochures">{t(setupOf(user).terms.catalog)}</a> }) : t.rich('No {items} yet. Add them on the {link} page first.', { items: t(setupOf(user).terms.items), link: <a href="/brochures">{t(setupOf(user).terms.catalog)}</a> })}</p>
           ) : (
             <div className="pick-list">
               {listed.length === 0 && <p className="hint">{t('Nothing matches.')}</p>}

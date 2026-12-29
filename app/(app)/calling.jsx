@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import Icon from '../components/icons';
 import ShareDialog from './share';
+import EditLead from './lead-edit';
+import { LeadVoice, VoiceRecorder } from './voice-notes';
 import { LeadLabels, TagChip } from './lead-tags';
 import LeadFields from './lead-fields';
 import { LeadDeals } from './deal-editor';
@@ -291,12 +293,12 @@ export default function Calling({ view, begun = true }) {
               ))}
               {!visible.length && <p className="hint" style={{ padding: 16 }}>{t('No leads match this search.')}</p>}
             </div>
-            <div className="list-foot">{t('{n} of {n2} {heading}', { n: visible.length, n2: leads.length, heading: heading.toLowerCase() })}</div>
+            <div className="list-foot">{t('{n} of {n2} {heading}', { n: visible.length, n2: leads.length, heading: heading.toLowerCase() })}<Link href="/leads">{t('Select, edit or delete leads')}</Link></div>
           </section>
 
           {selected
             ? <LeadPanel key={selected.id} lead={selected} team={team} canWork={canWork} onSaved={afterSave} knownTags={knownTags} resume={resume?.leadId === selected.id ? resume : null} onResumed={() => setResume(null)} at={panel}
-                go={go?.id === selected.id ? go : null} onGone={() => setGo(null)}
+                go={go?.id === selected.id ? go : null} onGone={() => setGo(null)} onDeleted={() => { setSelectedId(null); load(); }}
                 onReassigned={lead => setLeads(ls => ls.map(x => (x.id === lead.id ? { ...x, ...lead } : x)))} />
             : <div className="card"><Empty icon="search" title={t('Pick a lead')}>{t('Choose someone from the list to start calling.')}</Empty></div>}
         </div>
@@ -339,7 +341,7 @@ function Stat({ icon, tone, value, label }) {
   );
 }
 
-function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resume, onResumed, go, onGone, at: here }) {
+function LeadPanel({ onDeleted, lead, team, canWork, onSaved, onReassigned, knownTags, resume, onResumed, go, onGone, at: here }) {
   const t = useT();
   const STATUSES = useStages();
   const user = useSession();
@@ -371,7 +373,8 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
   const [duration, setDuration] = useState(null);
   const [qr, setQr] = useState(false);
   const [guide, setGuide] = useState(false);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(null); // 'all' | 'brochures'
+  const [editing, setEditing] = useState(null); // 'edit' | 'delete'
   const [sent, setSent] = useState(null);
   const notesRef = useRef();
   const desktop = useDesktop();
@@ -499,7 +502,9 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
       <div className="lead-hero">
         <Avatar name={lead.name} size="lg" />
         <div className="grow">
-          <h2>{lead.name}</h2>
+          <div className="lead-name"><h2>{lead.name}</h2>
+            {canWork && <button type="button" className="icon-btn dark" onClick={() => setEditing('edit')} title={t('Edit lead')} aria-label={t('Edit lead')}><Icon name="edit" size={16} /></button>}
+            {user.perms?.delete && <button type="button" className="icon-btn dark" onClick={() => setEditing('delete')} title={t('Delete lead')} aria-label={t('Delete lead')}><Icon name="trash" size={16} /></button>}</div>
           <div className="phone">{lead.phone}</div>
           <div className="meta">
             <StatusPill status={lead.status} />
@@ -526,7 +531,8 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
         </a>
         <a className="btn btn-wa btn-lg" href={realPhone ? whatsappLink(realPhone) : '#'} target="_blank" rel="noopener noreferrer" onClick={whatsappNow}><Icon name="whatsapp" />WhatsApp</a>
         {messaging?.status?.telephony && <button className="btn btn-lg" disabled={!canWork || cloudBusy} onClick={() => cloudCall()} title={t('Rings your phone, then connects the lead. Recorded.')}><Icon name="phone" />{cloudBusy ? t('Calling…') : t(messaging.status.telephony === 'twilio' ? 'Call via Twilio' : 'Call via Exotel')}</button>}
-        <button className="btn btn-lg" disabled={!canWork} onClick={() => setSending(true)}><Icon name={setupOf(user).terms.places ? "building" : "file"} />{setupOf(user).terms.places ? t('Send brochure') : t('Send {item}', { item: t(setupOf(user).terms.item) })}</button>
+        {setupOf(user).terms.places && <button className="btn btn-lg" disabled={!canWork} onClick={() => setSending('all')}><Icon name="building" />{t('Send properties')}</button>}
+        <button className="btn btn-lg" disabled={!canWork} onClick={() => setSending(setupOf(user).terms.places ? 'brochures' : 'all')}><Icon name="file" />{setupOf(user).terms.places ? t('Send brochure') : t('Send {item}', { item: t(setupOf(user).terms.item) })}</button>
         {desktop && <button className="btn btn-lg" onClick={() => getPhone().then(() => { setQr(true); watch.start(callMeta); }).catch(err => toast(err.message, true))}><Icon name="qr" />{t('Scan to dial')}</button>}
         <button className="btn btn-lg" onClick={() => getPhone().then(p => navigator.clipboard?.writeText(p).then(() => toast(t('Number copied')), () => toast(t('This browser didn’t allow copying. Use Call or WhatsApp instead.'), true))).catch(err => toast(err.message, true))}><Icon name="copy" />{t('Copy')}</button>
       </div>
@@ -535,7 +541,9 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
       {duration != null && !afterCall && <p className="laptop-tip"><Icon name="clock" size={14} />{t('Call time {minutesText} will be saved with this call.', { minutesText: minutesText(duration, t) })}</p>}
       {qr && <DialFromPhone lead={{ ...lead, phone: realPhone ?? lead.phone }} onClose={() => setQr(false)} onGuide={() => { setQr(false); watch.cancel(); setGuide(true); }} />}
       {guide && <PhoneLinkGuide onClose={() => setGuide(false)} />}
-      {sending && <ShareDialog lead={lead} onClose={() => setSending(false)} onSent={loadSent} />}
+      {sending && <ShareDialog lead={lead} brochures={sending === 'brochures'} onClose={() => setSending(null)} onSent={loadSent} />}
+      {editing && <EditLead lead={lead} deleting={editing === 'delete'} onClose={() => setEditing(null)} onDeleted={onDeleted}
+        onSaved={updated => { setEditing(null); setRealPhone(updated.phoneMasked ? null : updated.phone); onReassigned(updated); }} />}
       {afterCall != null && (
         <Modal title={t('How did it go with {firstName}?', { firstName })} onClose={() => setAfterCall(null)}>
           <p className="hint" style={{ margin: '0 0 12px' }}><Icon name="clock" size={13} /> {resumedMinutes ? t('You called {firstName} {resumedMinutes} min ago, then TAG CRM was closed.', { firstName, resumedMinutes }) : <>{t('Call time {clock} ({minutesText})', { clock: clock(afterCall), minutesText: minutesText(afterCall, t) })}</>}</p>
@@ -551,6 +559,7 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
           <ChanceSlider value={chance} onChange={setChance} disabled={!canWork} />
           <textarea className="textarea" rows={3} value={notes} onChange={e => setNotes(e.target.value)} aria-label={t('Conversation notes')}
             placeholder={t('What did they say? Budget, location, next step…')} style={{ marginTop: 12 }} autoFocus />
+          <div style={{ marginTop: 10 }}><VoiceRecorder leadId={lead.id} disabled={!canWork} /></div>
           <div className="presets" style={{ marginTop: 10 }}>
             <span className="hint">{t('Call back:')}</span>
             {PRESETS.map(p => {
@@ -587,6 +596,8 @@ function LeadPanel({ lead, team, canWork, onSaved, onReassigned, knownTags, resu
         <textarea id="notes" ref={notesRef} className="textarea" rows={4} value={notes} onChange={e => setNotes(e.target.value)}
           placeholder={setupOf(user).terms.places ? t('Budget, location, BHK, who decides, what they asked for, next step…') : t('What they need, budget, who decides, what they asked for, next step…')} />
       </div>
+
+      <LeadVoice lead={lead} canWork={canWork} />
 
       <div className="section">
         <div className="section-title"><Icon name="calendar" size={14} />{t('Next callback')}</div>

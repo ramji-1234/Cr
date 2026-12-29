@@ -45,6 +45,7 @@ export const POST = route(async ({ request, user }) => {
     const ids = rest.map(r => r.id);
 
     await q('UPDATE call_logs SET lead_id = $1 WHERE lead_id = ANY($2::uuid[])', [keep.id, ids]);
+    await q('UPDATE voice_notes SET lead_id = $1 WHERE lead_id = ANY($2::uuid[])', [keep.id, ids]);
     await q('UPDATE reminders SET lead_id = $1 WHERE lead_id = ANY($2::uuid[])', [keep.id, ids]);
     await q('UPDATE property_shares SET lead_id = $1 WHERE lead_id = ANY($2::uuid[])', [keep.id, ids]);
     await q('DELETE FROM leads WHERE id = ANY($1::uuid[])', [ids]);

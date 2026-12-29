@@ -33,6 +33,7 @@ export default function Brochures() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null); // property, or {} for a new one
   const [sharing, setSharing] = useState(null);
+  const [sending, setSending] = useState(false); // “Send properties”: choose them in the window
   const [chosen, setChosen] = useState([]); // ids ticked to send together
   const [together, setTogether] = useState(false);
   const [linking, setLinking] = useState(null);
@@ -127,6 +128,7 @@ export default function Brochures() {
           <p className="sub">{t(T.places ? 'Keep every {item}’s brochures, photos, highlights and location in one place, and send it all in one link.' : 'Keep every {item}’s brochures, photos, highlights and price in one place, and send it all in one link.', { item: t(T.item) })}</p>
         </div>
         <div className="head-actions">
+          {T.places && counts.active > 0 && <button className="btn btn-lg" disabled={!canWork} onClick={() => setSending(true)}><Icon name="whatsapp" />{t('Send properties')}</button>}
           <button className="btn btn-lg" disabled={!canWork || items === null} onClick={() => setAdding(true)}><Icon name="file" />{t('Add brochure')}</button>
           <button className="btn btn-primary btn-lg" disabled={!canWork} onClick={() => setEditing({})}><Icon name="plus" />{t('Add {item}', { item: t(T.item) })}</button>
           <input ref={bulkInput} type="file" accept="application/pdf,.pdf" multiple hidden onChange={e => { bulk(e.target.files); e.target.value = ''; }} />
@@ -219,6 +221,7 @@ export default function Brochures() {
       {editing && <Editor property={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => load()} />}
       {linking && <LinkDialog property={linking} onClose={() => setLinking(null)} />}
       {adding && <AddBrochure items={items.filter(mine)} onClose={() => setAdding(false)} onNew={files => { setAdding(false); bulk(files); }} onAttach={attach} />}
+      {sending && <ShareDialog onClose={() => setSending(false)} onSent={() => load()} />}
       {sharing && <ShareDialog property={sharing} onClose={() => setSharing(null)} onSent={() => load()} />}
       {together && picked.length > 0 && <ShareDialog chosen={picked} onClose={() => setTogether(false)} onSent={() => { setChosen([]); load(); }} />}
       {removing && (

@@ -20,6 +20,8 @@ export const POST = route(async ({ request, user }) => {
   if (!input?.length) return fail('No leads to import.');
   if (input.length > MAX_ROWS) return fail(`Import up to ${MAX_ROWS} leads at a time.`);
 
+  if (user.guest && input.length > 200) return fail('Create a free account to use this.', 403);
+
   let owner = user.id;
   const auto = body.assignTo === 'auto';
   if (auto) {

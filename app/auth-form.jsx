@@ -44,12 +44,13 @@ const GoogleMark = () => (
 // hidden: extra values to send. message: show the server's message instead of redirecting (e.g. "check your email").
 // aside: shown under the fields (e.g. a "Forgot password?" link).
 // google: address of the "Continue with Google" button. notice: an error to show at first. note: a hint above the fields.
+// guest: what to send with “Continue without login”, or nothing for no such button.
 // auto: send the form by itself on arrival. success: the line under “You’re in”.
 // at: 'login' or 'signup': the link under the card then changes to the other one with onSwitch(to), without loading a page (app/auth-switch.jsx).
 // from: the country in the address (?country=US). Otherwise the choice on the website or the device's time zone decides. It is not asked.
 // abroad: { subtitle, after, company } used instead when they are not from India. company: the sample company name.
 // title, subtitle, labels, submit and footer come already translated from the page (lib/i18n/server.js); dict translates the rest.
-export default function AuthForm({ title, subtitle: said, endpoint, fields, submit, footer, hidden, message = false, aside, after: next = '/', lang = 'en', dict, google, notice = '', note, auto = false, success, at = null, onSwitch, from = null, abroad = {} }) {
+export default function AuthForm({ title, subtitle: said, endpoint, fields, submit, footer, hidden, message = false, aside, after: next = '/', lang = 'en', dict, google, guest = null, notice = '', note, auto = false, success, at = null, onSwitch, from = null, abroad = {} }) {
   const t = useMemo(() => makeT(dict), [dict]);
   const [country, setCountry] = useState(from ?? 'IN');
   useEffect(() => { if (from) keepCountry(from); else setCountry(visitorCountry()); }, [from]);
@@ -134,6 +135,18 @@ export default function AuthForm({ title, subtitle: said, endpoint, fields, subm
       setError(err.message); setPhase('bad');
       setTimeout(() => setPhase(p => (p === 'bad' ? 'idle' : p)), 520);
     }
+  }
+
+  // Straight in, with sample leads, for a day.
+  async function lookAround() {
+    if (busy) return;
+    unlock(); setPhase('busy'); setError('');
+    try {
+      const response = await fetch('/api/auth/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...guest, country, zone: deviceZone() }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(t(data.error || 'Something went wrong.'));
+      router.replace('/'); router.refresh();
+    } catch (err) { setError(err.message); setPhase('idle'); }
   }
 
   async function resend() {
@@ -223,6 +236,7 @@ export default function AuthForm({ title, subtitle: said, endpoint, fields, subm
               <div className="or-line"><span>{t('or')}</span></div>
               <a className="btn btn-lg btn-block google-btn" href={google}><GoogleMark />{t('Continue with Google')}</a>
             </>}
+            {guest && first && !done && <button type="button" className="btn btn-lg btn-block guest-btn" disabled={busy} onClick={lookAround}>{t('Continue without login')}</button>}
             {(first || move) && <p className="foot">{footer}</p>}
           </form>
         </div>

@@ -7,6 +7,7 @@ import { Avatar, Empty, Modal, StatusPill, useStages, api, leadsOthers, relative
 import { sourcesHere, TagChip, showSource, sourceText } from '../lead-tags';
 import { Duplicates, MergeDialog } from './merge';
 import { useReach } from '../reach';
+import EditLead from '../lead-edit';
 import { setupOf } from '@/lib/industries';
 import { dateLang } from '@/lib/i18n/languages';
 import { intlNumber } from '@/lib/phone';
@@ -63,6 +64,7 @@ export default function Leads() {
   const [shown, setShown] = useState(PAGE);
   const [picked, setPicked] = useState(new Set());
   const [dialog, setDialog] = useState(null); // { kind }
+  const [moreOpen, setMoreOpen] = useState(false); // phones: the rest of the buttons for the selected leads
   const [showDupes, setShowDupes] = useState(false);
   const reach = useReach();
 
@@ -181,11 +183,21 @@ export default function Leads() {
           {filtersOn && <button className="btn btn-ghost btn-sm" onClick={clear}><Icon name="x" />{t('Clear')}</button>}
         </div>
 
+        {picked.size === 0 && filtered.length > 0 && (
+          <div className="select-bar">
+            <button type="button" className="btn btn-sm" onClick={toggleAll}><Icon name="check" />{t('Select all {n}', { n: filtered.length.toLocaleString() })}</button>
+            <span className="hint">{t('Tick the leads you want to edit or delete.')}</span>
+          </div>
+        )}
         {picked.size > 0 && (
-          <div className="bulk-bar rise" role="toolbar" aria-label={t('Actions for selected leads')}>
+          <div className={'bulk-bar rise' + (moreOpen ? ' open' : '')} role="toolbar" aria-label={t('Actions for selected leads')}>
             <strong>{t('{size} selected', { size: picked.size })}</strong>
             {!allPicked && filtered.length > picked.size && <button className="link-btn" onClick={toggleAll}>{t('Select all {n}', { n: filtered.length.toLocaleString() })}</button>}
             <span className="grow" />
+            {picked.size === 1 && pickedLeads[0] && <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'edit', lead: pickedLeads[0] })}><Icon name="edit" />{t('Edit')}</button>}
+            {user.perms?.delete && <button className="btn btn-sm btn-danger" onClick={() => setDialog({ kind: 'delete' })}><Icon name="trash" />{t('Delete')}</button>}
+            <button className="btn btn-sm bulk-toggle" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)}>{t(moreOpen ? 'Fewer options' : 'More options')}</button>
+            <span className="bulk-rest">
             <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'status' })}>{t('Change stage')}</button>
             <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'addTag' })}><Icon name="tag" />{t('Add tag')}</button>
             <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'removeTag' })}>{t('Remove tag')}</button>
@@ -194,7 +206,7 @@ export default function Leads() {
             <button className="btn btn-sm btn-wa" onClick={() => setDialog({ kind: 'whatsapp' })}><Icon name="whatsapp" />WhatsApp</button>
             {user.perms?.export && <button className="btn btn-sm" onClick={() => exportPicked('xlsx')}><Icon name="download" />{t('Export')}</button>}
             {picked.size >= 2 && picked.size <= 10 && <button className="btn btn-sm" disabled={!canWork} onClick={() => setDialog({ kind: 'merge' })}><Icon name="merge" />{t('Merge')}</button>}
-            {user.perms?.delete && <button className="btn btn-sm btn-danger" onClick={() => setDialog({ kind: 'delete' })}><Icon name="trash" />{t('Delete')}</button>}
+            </span>
             <button className="icon-btn" onClick={() => setPicked(new Set())} aria-label={t('Clear selection')}><Icon name="x" /></button>
           </div>
         )}
@@ -227,7 +239,7 @@ export default function Leads() {
                     <td className="nowrap">{l.nextCallAt ? <span className={new Date(l.nextCallAt) < new Date() ? 'due-late' : ''}>{relativeTime(l.nextCallAt)}</span> : <span className="hint">—</span>}</td>
                     <td className="hide-sm num">{l.calls || 0}</td>
                     <td className="hide-sm nowrap hint">{new Date(l.createdAt).toLocaleDateString(dateLang(), { day: 'numeric', month: 'short' })}</td>
-                    <td className="reach-cell">{reach.buttons(l)}</td>
+                    <td className="reach-cell"><span className="reach-edit">{reach.buttons(l)}{canWork && <button type="button" className="reach-btn edit-btn" onClick={() => setDialog({ kind: 'edit', lead: l })} title={t('Edit')} aria-label={t('Edit {name}', { name: l.name })}><Icon name="edit" size={16} /></button>}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -257,6 +269,7 @@ export default function Leads() {
           <div className="row"><button className="btn" onClick={() => setDialog(null)}>{t('Cancel')}</button><button className="btn btn-danger" onClick={() => bulk('delete', null, t('Deleted'))}><Icon name="trash" />{t('Delete')}</button></div>
         </Modal>
       )}
+      {dialog?.kind === 'edit' && <EditLead lead={dialog.lead} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); load(); }} onDeleted={() => { setDialog(null); load(); }} />}
       {dialog?.kind === 'whatsapp' && <WhatsAppQueue leads={pickedLeads} user={user} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'merge' && <MergeDialog leads={pickedLeads} onClose={() => setDialog(null)} onDone={async () => { setDialog(null); setPicked(new Set()); await load(); }} />}
       {showDupes && <Duplicates leads={leads} canWork={canWork} onClose={() => setShowDupes(false)} onMerged={load} />}

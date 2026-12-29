@@ -1209,3 +1209,22 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
 
 -- ===== v35: the company's country (lib/countries.js): how phone numbers are read, money, dates, tax words, and dollar prices abroad =====
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS country text NOT NULL DEFAULT 'IN';
+
+-- ===== v36: voice notes, and trying TAG CRM without login (lib/guest.js) =====
+-- lead_id: said about this lead; everyone who sees the lead can listen. Without a lead it is a private note of the person who said it.
+CREATE TABLE IF NOT EXISTS voice_notes (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id  uuid NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  lead_id     uuid REFERENCES leads(id) ON DELETE CASCADE,
+  user_id     uuid REFERENCES users(id) ON DELETE SET NULL,
+  mime        text NOT NULL,
+  size        integer NOT NULL,
+  seconds     integer NOT NULL,
+  data        bytea NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS voice_notes_lead_idx ON voice_notes (lead_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS voice_notes_company_idx ON voice_notes (company_id, created_at DESC);
+-- guest: made by “Continue without login”. Deleted after a day.
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS guest boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS companies_guest_idx ON companies (plan_expires_at) WHERE guest;

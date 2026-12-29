@@ -248,17 +248,25 @@ function readVcf(text) {
   for (const card of unfolded.split(/BEGIN:VCARD/i).slice(1)) {
     const get = key => [...card.matchAll(new RegExp(`^${key}[^:\\n]*:(.*)$`, 'gim'))].map(m => m[1].trim());
     const name = get('FN')[0] || (get('N')[0] || '').split(';').filter(Boolean).reverse().join(' ');
-    const phones = get('TEL');
+    const phones = get('TEL').map(p => p.replace(/^tel:/i, ''));
     if (!phones.length) continue;
-    rows.push([name, phones.join(' / '), get('EMAIL')[0] || '', (get('ORG')[0] || '').replace(/;/g, ' ').trim()]);
+    rows.push([name, phones, get('EMAIL')[0] || '', (get('ORG')[0] || '').replace(/;/g, ' ').trim()]);
   }
-  return contactsTable(rows);
+  return peopleFrom(rows);
 }
 
-function contactsTable(rows) {
-  if (!rows.length) return null;
-  const table = analyseTable([['Name', 'Phone', 'Email', 'Organisation'], ...rows]);
-  return table ? { kind: 'table', sheets: [{ name: 'Contacts', table }] } : null;
+// A contact list says itself what is a name and what is a number, so nothing has to be guessed or matched.
+// people: [name, every number, email, organisation]. The first number that works is the lead's; the others are kept with it.
+function peopleFrom(people) {
+  const leads = people.map(([name, phones, email, organisation]) => {
+    const numbers = [...new Set(phones.map(p => cleanNumber(p)).filter(Boolean))];
+    if (!numbers.length) return { invalid: true };
+    const details = {};
+    if (numbers.length > 1) details['Other phone'] = numbers.slice(1).join(', ');
+    if (organisation) details.Organisation = organisation;
+    return { name: name || 'Unnamed lead', phone: numbers[0], email: email || '', details };
+  });
+  return leads.length ? { kind: 'people', leads } : null;
 }
 
 // The phone's own contact list (Chrome on Android). Other browsers don't let a website open it.
@@ -267,8 +275,7 @@ export const canPickContacts = () => typeof navigator !== 'undefined' && 'contac
 export async function pickContacts() {
   const people = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: true });
   if (!people.length) return null;
-  return contactsTable(people.filter(p => p.tel?.some(Boolean)).map(p => [p.name?.find(Boolean) ?? '', p.tel.filter(Boolean).join(' / '), p.email?.find(Boolean) ?? '', '']))
-    ?? { kind: 'lines', leads: [] };
+  return peopleFrom(people.map(p => [p.name?.find(Boolean) ?? '', p.tel ?? [], p.email?.find(Boolean) ?? '', '']));
 }
 
 // Minimal .zip reader for .docx (word/document.xml), using the browser's built-in inflate.

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Icon from '../../components/icons';
-import { api, isAdmin, leadsOthers, useSession, useToast, useT } from '../../components/ui';
+import { Avatar, api, isAdmin, leadsOthers, useSession, useToast, useT } from '../../components/ui';
 import { ACCEPT, FORMATS, analyseText, canPickContacts, cleanNumber, finalise, leadsFromTable, pickContacts, readFile } from '../../components/lead-parser';
 import { isAbroad } from '@/lib/countries';
 import { sourcesHere } from '../lead-tags';
@@ -69,7 +69,7 @@ export default function Importer() {
     setStatus(t('Reading {name}…', { name: file.name }));
     try {
       const result = await readFile(file, setStatus);
-      if (!result || (result.kind === 'lines' && !result.leads.length)) throw new Error('No phone numbers were found in this file. Try a clearer copy, or paste the numbers instead.');
+      if (!result || (result.kind !== 'table' && !result.leads.some(l => l.phone))) throw new Error('No phone numbers were found in this file. Try a clearer copy, or paste the numbers instead.');
       setSource({ label: file.name, result });
       setStatus('');
     } catch (e) {
@@ -85,7 +85,7 @@ export default function Importer() {
       const result = await pickContacts();
       if (!result) return;
       reset();
-      if (result.kind === 'lines') { setError(t('The contacts you chose have no phone number.')); return; }
+      if (!result.leads.some(l => l.phone)) { setError(t('The contacts you chose have no phone number.')); return; }
       setSource({ label: 'Contacts', result });
     } catch { setTab('contacts'); }
   }
@@ -212,13 +212,17 @@ export default function Importer() {
 
       {error && <div className="notice danger" style={{ marginTop: 18 }}><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>}
 
-      {source && parsed && (
+      {/* From a contact list: just the people, and one button. */}
+      {source?.result.kind === 'people' && parsed && <ChosenPeople people={parsed.ready} removed={removed} without={parsed.invalid} busy={progress !== null} locked={!user.access.active}
+        onRemove={i => setRemoved(r => new Set(r).add(i))} onBack={reset} onAdd={() => addLeads(ready, 'Contacts')} />}
+
+      {source && source.result.kind !== 'people' && parsed && (
         <div className="stack rise" style={{ marginTop: 4 }}>
           <div className="card">
             <div className="card-head">
               <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
                 <span className="ico ico-brand" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name={source.result.kind === 'table' ? 'table' : 'file'} size={19} /></span>
-                <div style={{ minWidth: 0 }}><h2 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{['Pasted text', 'Contacts'].includes(source.label) ? t(source.label) : source.label}</h2><span className="hint">{t('Check the leads below, then add them to your queue.')}</span></div>
+                <div style={{ minWidth: 0 }}><h2 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{source.label === 'Pasted text' ? t('Pasted text') : source.label}</h2><span className="hint">{t('Check the leads below, then add them to your queue.')}</span></div>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={reset}><Icon name="x" />{t('Start over')}</button>
             </div>
@@ -338,9 +342,9 @@ function FromContacts({ busy, locked, onPick, onFile, onPerson }) {
   }, []);
   function addOne(e) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget), phone = cleanNumber(f.get('tel'));
+    const f = new FormData(e.currentTarget), phone = cleanNumber(f.get('tel')), address = f.get('address').trim();
     setWrong(!phone);
-    if (phone) onPerson({ name: f.get('name').trim() || 'Unnamed lead', phone, email: f.get('email').trim(), details: {} });
+    if (phone) onPerson({ name: f.get('name').trim() || 'Unnamed lead', phone, email: f.get('email').trim(), details: address ? { Address: address } : {} });
   }
   return (
     <div className="from-contacts">
@@ -351,13 +355,14 @@ function FromContacts({ busy, locked, onPick, onFile, onPerson }) {
         </div>
       )}
       <form className="card card-pad" onSubmit={addOne}>
-        <h2>{t('Add one person')}</h2>
+        <h2>{t('Create a new contact')}</h2>
         {device === 'iphone' && <p className="hint">{t('To pick someone you saved: tap the name box, then “AutoFill Contact” above the keyboard, then “Other Contact”.')}</p>}
         <div className="field"><label className="label" htmlFor="one-name">{t('Name')}</label><input id="one-name" name="name" className="input" autoComplete="name" maxLength={120} /></div>
         <div className="field"><label className="label" htmlFor="one-tel">{t('Phone number')}</label><input id="one-tel" name="tel" type="tel" inputMode="tel" className="input" autoComplete="tel" required maxLength={24} aria-invalid={wrong} />
           {wrong && <span className="error-text" role="alert">{t('This phone number doesn’t look right. Please check it.')}</span>}</div>
+        <div className="field"><label className="label" htmlFor="one-address">{t('Address')}</label><input id="one-address" name="address" className="input" autoComplete="street-address" maxLength={500} /></div>
         <div className="field"><label className="label" htmlFor="one-email">{t('Email')}</label><input id="one-email" name="email" type="email" className="input" autoComplete="email" maxLength={160} /></div>
-        <button className={'btn btn-lg' + (device === 'picker' ? '' : ' btn-primary')} disabled={busy || locked}>{busy ? <span className="spinner" /> : <Icon name="plus" />}{t('Add this person')}</button>
+        <button className={'btn btn-lg' + (device === 'picker' ? '' : ' btn-primary')} disabled={busy || locked}>{busy ? <span className="spinner" /> : <Icon name="plus" />}{t('Save contact')}</button>
       </form>
       <div className="card card-pad">
         <h2>{t('Add many contacts')}</h2>
@@ -367,6 +372,27 @@ function FromContacts({ busy, locked, onPick, onFile, onPerson }) {
         <button type="button" className="btn btn-lg" disabled={busy} onClick={() => file.current.click()}><Icon name="file" />{t('Choose contacts file')}</button>
         <p className="hint">{t('You see the list first, and can remove anyone before adding.')}</p>
         <input ref={file} type="file" accept=".vcf,text/vcard,text/x-vcard" hidden onChange={e => { onFile(e.target.files[0]); e.target.value = ''; }} />
+      </div>
+    </div>
+  );
+}
+
+function ChosenPeople({ people, removed, without, busy, locked, onRemove, onBack, onAdd }) {
+  const t = useT();
+  const left = people.length - removed.size;
+  return (
+    <div className="card card-pad chosen-people rise">
+      <ul>
+        {people.slice(0, PREVIEW_ROWS).map((p, i) => removed.has(i) ? null : (
+          <li key={i}><Avatar name={p.name} /><span className="grow"><strong>{p.name === 'Unnamed lead' ? p.phone : p.name}</strong><small>{p.phone}</small></span>
+            <button type="button" className="icon-btn dark" onClick={() => onRemove(i)} aria-label={t('Remove {name}', { name: p.name })}><Icon name="x" size={16} /></button></li>
+        ))}
+      </ul>
+      {people.length > PREVIEW_ROWS && <p className="hint">{t('Showing the first {PREVIEWROWS} of {n} leads. All of them will be added.', { PREVIEWROWS: PREVIEW_ROWS, n: people.length.toLocaleString() })}</p>}
+      {without > 0 && <p className="hint">{t(without === 1 ? '{n} contact has no phone number, so it is left out.' : '{n} contacts have no phone number, so they are left out.', { n: without })}</p>}
+      <div className="row-gap">
+        <button className="btn btn-primary btn-lg" disabled={!left || busy || locked} onClick={onAdd}>{busy ? <span className="spinner" /> : <Icon name="plus" />}{t(left === 1 ? 'Add {n} lead' : 'Add {n} leads', { n: left.toLocaleString() })}</button>
+        <button className="btn btn-lg" disabled={busy} onClick={onBack}>{t('Cancel')}</button>
       </div>
     </div>
   );
