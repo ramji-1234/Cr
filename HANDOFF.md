@@ -147,7 +147,7 @@ Open http://localhost:3000 and create a company account. With no `DATABASE_URL`,
 - **Cashfree** checkout for plans (`lib/cashfree.js`, `/api/hooks/cashfree`, 25 Dec 2026), or Razorpay when there are no Cashfree keys; with a test mode. Setup: DEPLOY.md "Payments with Cashfree".
 
 **Calling:**
-- Call queue with an AI priority score.
+- Call queue with an AI priority score. Until someone has a lead or a call (`hasStarted` in `lib/leads.js`), the page shows only “Add your first leads”: no numbers, no switches.
 - Tap-to-call screen: outcome, notes, callback time and history.
 - Follow-ups.
 - Ask TAG, the 3D robot: chat, today's plan, voice, reminders, morning briefing, and lead brief / tidy notes / WhatsApp draft. It uses Claude when `ANTHROPIC_API_KEY` is set, otherwise rules.

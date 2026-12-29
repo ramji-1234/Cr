@@ -1,6 +1,7 @@
 import { query } from '@/lib/db';
 import { seesAll, visibleIds } from '@/lib/auth';
 import { route, json, parseDate } from '@/lib/api';
+import { hasStarted } from '@/lib/leads';
 import { namesOfType, setupOf } from '@/lib/industries';
 
 // Dashboard numbers. Admins see the company; agents see their own work.
@@ -30,5 +31,5 @@ export const GET = route(async ({ request, user }) => {
   // Today's call target: your own, or the sum for everyone you see.
   const { rows: [t] } = await query(`SELECT sum(daily_call_target)::int AS target FROM users WHERE company_id = $1 AND active AND ($2 OR id = ANY($3::uuid[]))`,
     [user.companyId, everyone, ids]);
-  return json({ ...leads, callsToday: calls.today, connectedToday: calls.connected, callTarget: t.target });
+  return json({ ...leads, started: leads.total > 0 || await hasStarted(user), callsToday: calls.today, connectedToday: calls.connected, callTarget: t.target });
 });

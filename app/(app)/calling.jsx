@@ -61,7 +61,17 @@ const drafts = {
   set(id, draft) { const all = this.all(); if (draft) all[id] = draft; else delete all[id]; localStorage.setItem(DRAFTS_KEY, JSON.stringify(all)); },
 };
 
-export default function Calling({ view }) {
+function FirstLeads() {
+  const t = useT();
+  return (
+    <Empty icon="upload" title={t('Add your first leads')} action={<Link href="/import" className="btn btn-primary btn-lg"><Icon name="upload" />{t('Import leads')}</Link>}>
+      {t('Upload an Excel sheet, a PDF, a photo of a register, or paste numbers. Your call queue is ready in seconds.')}
+    </Empty>
+  );
+}
+
+// begun: this person has leads, or had calls before. Until then the page shows only how to add the first leads: no numbers, no switches.
+export default function Calling({ view, begun = true }) {
   const t = useT();
   const STATUSES = useStages();
   const user = useSession();
@@ -73,6 +83,7 @@ export default function Calling({ view }) {
   const [leads, setLeads] = useState(null);
   const [dueCount, setDueCount] = useState(0);
   const [stats, setStats] = useState(null);
+  const [started, setStarted] = useState(begun);
   const [team, setTeam] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [search, setSearch] = useState('');
@@ -104,6 +115,7 @@ export default function Calling({ view }) {
       setLeads(list.leads);
       setDueCount(due ? due.leads.length : list.leads.length);
       setStats(numbers);
+      setStarted(numbers.started || list.leads.length > 0);
       setError('');
       return list.leads;
     } catch (e) { setError(e.message); setLeads(l => l ?? []); return []; }
@@ -179,6 +191,20 @@ export default function Calling({ view }) {
     setHello(t(greeting()));
   }, [t]);
 
+  if (!started) return (
+    <>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">{today || '\u00a0'}</div>
+          <h1>{`${hello}, ${user.name.split(' ')[0]}`}</h1>
+        </div>
+      </div>
+      <PilotMigration onMoved={load} />
+      {error && <div className="notice danger" style={{ marginBottom: 18 }}><Icon name="alert" /><div className="grow">{t.msg(error)}</div></div>}
+      <div className="card"><FirstLeads /></div>
+    </>
+  );
+
   return (
     <>
       <div className="page-head">
@@ -219,9 +245,7 @@ export default function Calling({ view }) {
         <div className="card">
           {view === 'due'
             ? <Empty icon="check" title={t('You\'re all caught up')}>{t('No callbacks are due right now. Scheduled follow-ups show up here when it\'s time.')}</Empty>
-            : <Empty icon="upload" title={t('Add your first leads')} action={<Link href="/import" className="btn btn-primary btn-lg"><Icon name="upload" />{t('Import leads')}</Link>}>
-                {t('Upload an Excel sheet, a PDF, a photo of a register, or paste numbers. Your call queue is ready in seconds.')}
-              </Empty>}
+            : <FirstLeads />}
         </div>
       ) : (
         <div className="work">
