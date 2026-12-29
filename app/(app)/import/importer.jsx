@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Icon from '../../components/icons';
 import { api, isAdmin, leadsOthers, useSession, useToast, useT } from '../../components/ui';
-import { ACCEPT, FORMATS, analyseText, finalise, leadsFromTable, readFile } from '../../components/lead-parser';
+import { ACCEPT, FORMATS, analyseText, canPickContacts, cleanNumber, finalise, leadsFromTable, pickContacts, readFile } from '../../components/lead-parser';
 import { isAbroad } from '@/lib/countries';
 import { sourcesHere } from '../lead-tags';
 
@@ -78,6 +78,18 @@ export default function Importer() {
     }
   }
 
+  // On a phone that allows it, its own contact list opens at once. Everywhere else: the Contacts tab with the other ways.
+  async function openContacts() {
+    if (!canPickContacts()) { setTab('contacts'); return; }
+    try {
+      const result = await pickContacts();
+      if (!result) return;
+      reset();
+      if (result.kind === 'lines') { setError(t('The contacts you chose have no phone number.')); return; }
+      setSource({ label: 'Contacts', result });
+    } catch { setTab('contacts'); }
+  }
+
   async function readPaste(text = paste) {
     reset();
     if (!text.trim()) { setError(t('Paste some leads first.')); return; }
@@ -94,14 +106,15 @@ export default function Importer() {
     } catch { setError(t('Your browser blocked clipboard access. Click in the box and press Ctrl+V (⌘V on Mac).')); }
   }
 
-  async function addLeads() {
+  // list: the leads to add. from: where they came from, if nothing was typed.
+  async function addLeads(list = ready, from = source?.label) {
     setError('');
-    const total = ready.length;
+    const total = list.length;
     let added = 0, duplicates = 0, invalid = 0;
     setProgress(0);
     try {
       for (let i = 0; i < total; i += BATCH) {
-        const body = { leads: ready.slice(i, i + BATCH), source: (leadSource.trim() || source.label).slice(0, 60), tags: leadTags.split(',').map(t => t.trim()).filter(Boolean) };
+        const body = { leads: list.slice(i, i + BATCH), source: (leadSource.trim() || from).slice(0, 60), tags: leadTags.split(',').map(t => t.trim()).filter(Boolean) };
         if (admin && teamOn) body.assignTo = assignTo || null;
         const r = await api('/api/leads/import', { method: 'POST', body });
         added += r.added; duplicates += r.duplicates; invalid += r.invalid;
@@ -137,8 +150,9 @@ export default function Importer() {
           <h1>{t('Bring in leads from anywhere')}</h1>
           <p>{t('Excel, CSV, PDF, a photo of your register, phone contacts or a Word file. Or just paste them.')}</p>
         </div>
-        <div className="segmented">
+        <div className="segmented import-ways">
           <button className={tab === 'file' ? 'on' : ''} onClick={() => setTab('file')}><Icon name="upload" size={15} />{t('Upload a file')}</button>
+          <button className={tab === 'contacts' ? 'on' : ''} onClick={() => setTab('contacts')}><Icon name="users" size={15} />{t('Contacts')}</button>
           <button className={tab === 'paste' ? 'on' : ''} onClick={() => setTab('paste')}><Icon name="clipboard" size={15} />{t('Paste leads')}</button>
         </div>
       </div>
@@ -168,11 +182,18 @@ export default function Importer() {
           <div className="big">{status ? <span className="spinner" /> : <Icon name="upload" />}</div>
           <h3>{t.msg(status) || t('Drop a file here, or click to choose')}</h3>
           <p>{status ? t('Large scanned PDFs can take a minute. Files are read on this device.') : t('We find names, numbers and emails, skip duplicates and keep extra columns as lead details.')}</p>
-          {!status && <span className="btn btn-primary btn-lg"><Icon name="file" />{t('Choose file')}</span>}
+          {!status && (
+            <div className="drop-ways">
+              <span className="btn btn-primary btn-lg"><Icon name="file" />{t('Choose file')}</span>
+              <button type="button" className="btn btn-lg" onKeyDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); openContacts(); }}><Icon name="users" />{t('Choose contacts')}</button>
+            </div>
+          )}
           <div className="formats">{FORMATS.map(f => <span key={f}>{t(f)}</span>)}</div>
           <input ref={fileInput} type="file" accept={ACCEPT} hidden onChange={e => { openFile(e.target.files[0]); e.target.value = ''; }} />
         </div>
       )}
+
+      {!source && !done && tab === 'contacts' && <FromContacts busy={Boolean(status) || progress !== null} locked={!user.access.active} onPick={openContacts} onFile={openFile} onPerson={p => addLeads([p], 'Contacts')} />}
 
       {!source && !done && tab === 'paste' && (
         <div className="card card-pad paste-box">
@@ -197,7 +218,7 @@ export default function Importer() {
             <div className="card-head">
               <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
                 <span className="ico ico-brand" style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name={source.result.kind === 'table' ? 'table' : 'file'} size={19} /></span>
-                <div style={{ minWidth: 0 }}><h2 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{source.label === 'Pasted text' ? t('Pasted text') : source.label}</h2><span className="hint">{t('Check the leads below, then add them to your queue.')}</span></div>
+                <div style={{ minWidth: 0 }}><h2 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{['Pasted text', 'Contacts'].includes(source.label) ? t(source.label) : source.label}</h2><span className="hint">{t('Check the leads below, then add them to your queue.')}</span></div>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={reset}><Icon name="x" />{t('Start over')}</button>
             </div>
@@ -283,7 +304,7 @@ export default function Importer() {
               )}
               <span className="grow" />
               {progress !== null && <div className="progress" style={{ width: 160 }}><span style={{ width: progress * 100 + '%' }} /></div>}
-              <button className="btn btn-primary btn-lg" disabled={!ready.length || progress !== null || !user.access.active} onClick={addLeads}>
+              <button className="btn btn-primary btn-lg" disabled={!ready.length || progress !== null || !user.access.active} onClick={() => addLeads()}>
                 {progress !== null ? <span className="spinner" /> : <Icon name="plus" />}
                 {t(ready.length === 1 ? 'Add {n} lead to queue' : 'Add {n} leads to queue', { n: ready.length.toLocaleString() })}
               </button>
@@ -301,6 +322,53 @@ export default function Importer() {
         </div>
       )}
     </>
+  );
+}
+
+// One person, or many. Android's Chrome opens the phone's own contact list. An iPhone fills in a saved person from its
+// keyboard (that is what the autoComplete names are for), and computers save many contacts as one .vcf file.
+function FromContacts({ busy, locked, onPick, onFile, onPerson }) {
+  const t = useT();
+  const [device, setDevice] = useState(''); // 'picker' | 'iphone' | 'mac' | 'other', known only in the browser
+  const [wrong, setWrong] = useState(false);
+  const file = useRef();
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    setDevice(canPickContacts() ? 'picker' : /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iphone' : /Macintosh/.test(ua) ? 'mac' : 'other');
+  }, []);
+  function addOne(e) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget), phone = cleanNumber(f.get('tel'));
+    setWrong(!phone);
+    if (phone) onPerson({ name: f.get('name').trim() || 'Unnamed lead', phone, email: f.get('email').trim(), details: {} });
+  }
+  return (
+    <div className="from-contacts">
+      {device === 'picker' && (
+        <div className="card card-pad pick-contacts">
+          <button type="button" className="btn btn-primary btn-lg" disabled={busy} onClick={onPick}><Icon name="users" />{t('Choose from my contacts')}</button>
+          <p className="hint">{t('Pick one person or many. We read only the people you choose.')}</p>
+        </div>
+      )}
+      <form className="card card-pad" onSubmit={addOne}>
+        <h2>{t('Add one person')}</h2>
+        {device === 'iphone' && <p className="hint">{t('To pick someone you saved: tap the name box, then “AutoFill Contact” above the keyboard, then “Other Contact”.')}</p>}
+        <div className="field"><label className="label" htmlFor="one-name">{t('Name')}</label><input id="one-name" name="name" className="input" autoComplete="name" maxLength={120} /></div>
+        <div className="field"><label className="label" htmlFor="one-tel">{t('Phone number')}</label><input id="one-tel" name="tel" type="tel" inputMode="tel" className="input" autoComplete="tel" required maxLength={24} aria-invalid={wrong} />
+          {wrong && <span className="error-text" role="alert">{t('This phone number doesn’t look right. Please check it.')}</span>}</div>
+        <div className="field"><label className="label" htmlFor="one-email">{t('Email')}</label><input id="one-email" name="email" type="email" className="input" autoComplete="email" maxLength={160} /></div>
+        <button className={'btn btn-lg' + (device === 'picker' ? '' : ' btn-primary')} disabled={busy || locked}>{busy ? <span className="spinner" /> : <Icon name="plus" />}{t('Add this person')}</button>
+      </form>
+      <div className="card card-pad">
+        <h2>{t('Add many contacts')}</h2>
+        <p className="hint">{device === 'iphone' ? t('Open the Contacts app and tap Lists. Hold your finger on a list, tap Export and save it to Files. Then choose that file here.')
+          : device === 'mac' ? t('Open the Contacts app and select the people. Click File, Export, Export vCard. Then choose that file here.')
+          : t('Save your contacts as a .vcf file (in Google Contacts: Export, vCard). Then choose that file here.')}</p>
+        <button type="button" className="btn btn-lg" disabled={busy} onClick={() => file.current.click()}><Icon name="file" />{t('Choose contacts file')}</button>
+        <p className="hint">{t('You see the list first, and can remove anyone before adding.')}</p>
+        <input ref={file} type="file" accept=".vcf,text/vcard,text/x-vcard" hidden onChange={e => { onFile(e.target.files[0]); e.target.value = ''; }} />
+      </div>
+    </div>
   );
 }
 

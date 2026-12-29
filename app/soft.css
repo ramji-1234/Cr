@@ -258,6 +258,15 @@ h1 em, .hero-ai h1 em, .hero h1 em { color: var(--spark-ink); background: none; 
 .drop, .drop:hover, .drop.over, .drop-big, .drop-big:hover, .drop-big.over { border: 0; border-radius: 26px; background: var(--well); box-shadow: var(--field); }
 .drop:hover, .drop.over, .drop-big:hover, .drop-big.over { box-shadow: var(--focus); }
 .drop .big, .drop-ic { border-radius: 50%; background: var(--pill); color: var(--spark-ink); box-shadow: var(--up); }
+@media (max-width: 600px) { .import-ways { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .import-ways button { justify-content: center; min-width: 0; padding-inline: 6px; text-align: center; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; } .import-ways svg { display: none; } }
+.drop-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.from-contacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; align-items: start; }
+.from-contacts h2 { margin: 0 0 8px; font-size: 19px; }
+.from-contacts .field { margin-top: 12px; }
+.from-contacts .btn-lg { margin: 16px 0 0; }
+.from-contacts .btn-lg + .hint { margin-top: 12px; }
+.pick-contacts { grid-column: 1 / -1; text-align: center; }
+.pick-contacts .btn-lg { margin-top: 0; }
 .drop-overlay { background: var(--veil); backdrop-filter: blur(10px); }
 .drop-overlay > div { border: 0; border-radius: 28px; background: var(--window); color: var(--ink); box-shadow: var(--float); }
 

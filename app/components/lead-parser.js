@@ -244,7 +244,7 @@ async function readSpreadsheet(file) {
 
 function readVcf(text) {
   const unfolded = text.replace(/\r?\n[ \t]/g, '');
-  const rows = [['Name', 'Phone', 'Email', 'Organisation']];
+  const rows = [];
   for (const card of unfolded.split(/BEGIN:VCARD/i).slice(1)) {
     const get = key => [...card.matchAll(new RegExp(`^${key}[^:\\n]*:(.*)$`, 'gim'))].map(m => m[1].trim());
     const name = get('FN')[0] || (get('N')[0] || '').split(';').filter(Boolean).reverse().join(' ');
@@ -252,8 +252,23 @@ function readVcf(text) {
     if (!phones.length) continue;
     rows.push([name, phones.join(' / '), get('EMAIL')[0] || '', (get('ORG')[0] || '').replace(/;/g, ' ').trim()]);
   }
-  const table = analyseTable(rows);
+  return contactsTable(rows);
+}
+
+function contactsTable(rows) {
+  if (!rows.length) return null;
+  const table = analyseTable([['Name', 'Phone', 'Email', 'Organisation'], ...rows]);
   return table ? { kind: 'table', sheets: [{ name: 'Contacts', table }] } : null;
+}
+
+// The phone's own contact list (Chrome on Android). Other browsers don't let a website open it.
+export const canPickContacts = () => typeof navigator !== 'undefined' && 'contacts' in navigator && 'ContactsManager' in window;
+// Opens it. Only the people the user taps are read. null: they closed it without choosing.
+export async function pickContacts() {
+  const people = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: true });
+  if (!people.length) return null;
+  return contactsTable(people.filter(p => p.tel?.some(Boolean)).map(p => [p.name?.find(Boolean) ?? '', p.tel.filter(Boolean).join(' / '), p.email?.find(Boolean) ?? '', '']))
+    ?? { kind: 'lines', leads: [] };
 }
 
 // Minimal .zip reader for .docx (word/document.xml), using the browser's built-in inflate.
